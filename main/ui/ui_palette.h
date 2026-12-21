@@ -14,6 +14,9 @@ typedef enum {
     UI_THEME_PLAYFUL = 2,
     UI_THEME_NEON = 3,
     UI_THEME_STUDIO = 4,
+    // [YN056 v14] 从 1944 官方固件反编译出的另外两套原始浅色主题。
+    UI_THEME_TEAL = 5,   // 深海青
+    UI_THEME_MALT = 6,   // 麦芽黄
     UI_THEME_COUNT,
 } ui_theme_t;
 
@@ -43,6 +46,9 @@ bool ui_theme_is_light(void);  // 浅底主题(雾白蓝/像素白):前景墨色
 uint32_t ui_theme_color(ui_color_role_t role);
 // Dark artwork scenes keep the same hues with foregrounds suited to a dark ground.
 uint32_t ui_theme_color_on_dark(ui_color_role_t role);
+// [YN056 v14] 1944 原版三套主题的深色变体色阶(从官方固件 DROM 提取)。
+// 供夜间模式/深色场景按主题取色;role 越界回退到 UI_COLOR_TEXT。
+uint32_t ui_theme_dark_color(ui_theme_t theme, ui_color_role_t role);
 uint32_t ui_theme_portrait_color(uint8_t level);
 uint32_t ui_theme_portrait_subject_color(uint8_t level);
 uint32_t ui_theme_portrait_theme_color(ui_theme_t theme, uint8_t level);

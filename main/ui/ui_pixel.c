@@ -9,14 +9,15 @@ static ui_theme_t s_ui_theme = UI_THEME_CLASSIC;
 
 /* Palettes share fonts, images and layout; colour data adds no live UI tree. */
 static const uint32_t s_palettes[UI_THEME_COUNT][UI_COLOR_COUNT] = {
-    // [YN056 v12] 雾白蓝浅色主题:借鉴 AI Passport 1944 演示图的配色。
-    // 浅蓝白底 + 深海军蓝字 + 多彩强调(蓝/紫/青/橙/红/绿),全彩屏不再像黑白屏。
+    // [YN056 v14] 雾白蓝主题:改用从 1944 官方固件 v1.2.13 的 DROM 中
+    // 反编译出的**原始调色板**(13 角色,原样烧录值)。此前 v12/v13 是照截图
+    // 目测近似,现以固件真值替代。浅底深字 + 多彩强调(蓝/红/青/橙/紫)。
     // 角色顺序: BG,SURFACE,SURFACE_ALT,BORDER,TEXT,TEXT_DIM,ACCENT,DANGER,
     //           ON_ACCENT,SUCCESS,WARNING,SECONDARY,TERTIARY
     [UI_THEME_CLASSIC] = {
-        0xEAF1F8, 0xFFFFFF, 0xDFEBF6, 0xB9CCE0, 0x17324F,
-        0x5C7794, 0x2F6FD0, 0xE0524E, 0xFFFFFF, 0x1FA871, 0xE8942A,
-        0x17A2A8, 0x8C5AD6,
+        0xF8FCFF, 0xFFFFFF, 0xE2F3FF, 0xCCDDEB, 0x142D46,
+        0x425D78, 0x105EB1, 0xB7313A, 0xFFFFFF, 0x007464, 0x97500B,
+        0x006E8F, 0x6245AC,
     },
     [UI_THEME_TRAVEL] = {
         0x181B1C, 0x202526, 0x303738, 0x59605D, 0xEEE7D6,
@@ -38,6 +39,35 @@ static const uint32_t s_palettes[UI_THEME_COUNT][UI_COLOR_COUNT] = {
         0x9A9FA8, 0xFF6B35, 0xFF4D5E, 0x141210, 0x34D399, 0xFBBF24,
         0x38BDF8, 0xC084FC,
     },
+    // [YN056 v14] 深海青:1944 官方固件原始调色板(从 DROM 0x153d5c 提取)。
+    [UI_THEME_TEAL] = {
+        0xF1FAF8, 0xFFFFFF, 0xD3EFEA, 0xBBD8D3, 0x103733,
+        0x4D696A, 0x00695E, 0xBA3442, 0xFFFFFF, 0x007062, 0x965102,
+        0x564399, 0x236798,
+    },
+    // [YN056 v14] 麦芽黄:1944 官方固件原始调色板(从 DROM 0x153dc4 提取)。
+    [UI_THEME_MALT] = {
+        0xFFF9EB, 0xFFFEF8, 0xFFEDBB, 0xE5D9BB, 0x352D21,
+        0x71644F, 0x955203, 0xAF2833, 0xFFFFFF, 0x186955, 0x894605,
+        0x166856, 0x5D469B,
+    },
+};
+
+// [YN056 v14] 三套 1944 主题的深色变体,均从固件 DROM 提取原值。
+static const uint32_t s_mist_dark[UI_COLOR_COUNT] = {
+    0x101A2E, 0x192842, 0x233B65, 0x415575, 0xF1F6FF,
+    0xB5C5DE, 0x9DBEFF, 0xFFA4A4, 0x0B2147, 0x66E2C2, 0xFFD787,
+    0x8FDADD, 0xC7B7FF,
+};
+static const uint32_t s_teal_dark[UI_COLOR_COUNT] = {
+    0x0D2236, 0x14344D, 0x17445B, 0x335372, 0xF3FAFF,
+    0xBED2EE, 0x65F1CF, 0xFFA5A5, 0x092923, 0x7CE7D7, 0xFFD371,
+    0xC4B8FE, 0x86CBFF,
+};
+static const uint32_t s_malt_dark[UI_COLOR_COUNT] = {
+    0x24231E, 0x343127, 0x514527, 0x5D5644, 0xFFF6DB,
+    0xD0C3A5, 0xFFD366, 0xFFAD9F, 0x342A10, 0x8FDFC0, 0xFFD488,
+    0x96E4C2, 0xB6CAFF,
 };
 
 static const uint32_t s_playful_dark[UI_COLOR_COUNT] = {
@@ -57,13 +87,17 @@ bool ui_theme_is_studio(void) { return s_ui_theme == UI_THEME_STUDIO; }
 bool ui_theme_is_multicolor(void)
 {
     // v12: 雾白蓝(CLASSIC)也是多彩主题,图标/图标文字按 app 分色。
+    // v14: 1944 原版三套浅色主题(雾白蓝/深海青/麦芽黄)均为多彩。
     return s_ui_theme == UI_THEME_CLASSIC || s_ui_theme == UI_THEME_PLAYFUL ||
-           s_ui_theme == UI_THEME_NEON || s_ui_theme == UI_THEME_STUDIO;
+           s_ui_theme == UI_THEME_NEON || s_ui_theme == UI_THEME_STUDIO ||
+           s_ui_theme == UI_THEME_TEAL || s_ui_theme == UI_THEME_MALT;
 }
 bool ui_theme_is_light(void)
 {
     // 浅底主题:前景用深墨色(UI_TEXT),而非白色(ON_ACCENT)。
-    return s_ui_theme == UI_THEME_CLASSIC || s_ui_theme == UI_THEME_PLAYFUL;
+    // v14: 1944 原版三套浅色主题都走浅底分支。
+    return s_ui_theme == UI_THEME_CLASSIC || s_ui_theme == UI_THEME_PLAYFUL ||
+           s_ui_theme == UI_THEME_TEAL || s_ui_theme == UI_THEME_MALT;
 }
 uint32_t ui_theme_color(ui_color_role_t role)
 {
@@ -73,8 +107,23 @@ uint32_t ui_theme_color(ui_color_role_t role)
 uint32_t ui_theme_color_on_dark(ui_color_role_t role)
 {
     if ((unsigned)role >= UI_COLOR_COUNT) role = UI_COLOR_TEXT;
+    // v14: 保持 v13 既有观感——浅色主题(雾白蓝/深海青/麦芽黄)首页仍用浅底。
+    // 原版深色变体(s_mist_dark/s_teal_dark/s_malt_dark)已随固件一并提取并
+    // 保留在文件内,供后续"夜间模式"启用;此处不切换以免破坏已验收的浅色首页。
     return s_ui_theme == UI_THEME_PLAYFUL ? s_playful_dark[role] : ui_theme_color(role);
 }
+uint32_t ui_theme_dark_color(ui_theme_t theme, ui_color_role_t role)
+{
+    if ((unsigned)role >= UI_COLOR_COUNT) role = UI_COLOR_TEXT;
+    switch (theme) {
+        case UI_THEME_CLASSIC: return s_mist_dark[role];
+        case UI_THEME_TEAL:    return s_teal_dark[role];
+        case UI_THEME_MALT:    return s_malt_dark[role];
+        case UI_THEME_PLAYFUL: return s_playful_dark[role];
+        default:               return ui_theme_color(role);
+    }
+}
+
 uint32_t ui_theme_portrait_color(uint8_t level)
 {
     const uint32_t bg = ui_theme_color_on_dark(UI_COLOR_BG);
@@ -210,7 +259,8 @@ lv_obj_t *ui_pixel_footer(lv_obj_t *parent, const char *action, const char *navi
     // (黄底深蓝字),像"上下选择 / 确定打开"那种活泼标签,不再是灰色小字。
     // 仍只占底部约 22px,返回同一 label,调用点动态 set_text 照常生效。
     const char *text = (action && action[0]) ? action : navigation;
-    lv_obj_t *line = ui_pixel_label(parent, text, font, 0x17324F);
+    // [YN056 v14] 胶囊文字用当前主题正文色,雾白蓝即 1944 原版深蓝 #142D46。
+    lv_obj_t *line = ui_pixel_label(parent, text, font, ui_theme_color(UI_COLOR_TEXT));
     lv_obj_set_pos(line, 12, BSP_LCD_H - 23);
     lv_obj_set_size(line, 216, 19);
     lv_obj_set_style_text_align(line, LV_TEXT_ALIGN_CENTER, 0);

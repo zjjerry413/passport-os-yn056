@@ -93,7 +93,7 @@ bool integer(const cJSON *value,int low,int high) {
 const char *const timer_actions[] = {"status","start","pause","resume","reset"};
 const char *const timer_phases[] = {"focus","short_break","long_break"};
 const char *const timer_states[] = {"ready","running","paused","finished"};
-const char *const theme_keys[] = {"classic","travel","playful","neon","studio"};
+const char *const theme_keys[] = {"classic","travel","playful","neon","studio","teal","malt"};
 const uint16_t timeout_choices[] = {0,15,30,60,120,300};
 const char *theme_key(uint8_t theme) {
     return theme < UI_THEME_COUNT ? theme_keys[theme] : "unknown";
