@@ -47,6 +47,30 @@ std::atomic<voice_intent::Request *> s_voice{nullptr};
 TaskHandle_t s_stop_task = nullptr;
 std::atomic<bool> s_stop_running{false};
 
+// On-device region quick-pick menu (double-tap OK). Order must match kCityItems
+// in radio_ui.cc build_settings(). country_code "" = follow IP geolocation.
+struct RegionChoice {
+    const char *label;
+    const char *country_code;
+    const char *city;
+    const char *radio_city;
+};
+static const RegionChoice kRegions[] = {
+    {PASSPORT_TR("自动定位", "自動定位"), "", "", ""},
+    {"北京", "CN", "北京", "北京"},
+    {"上海", "CN", "上海", "上海"},
+    {"广州", "CN", "广州", "广州"},
+    {"深圳", "CN", "深圳", "深圳"},
+    {"美国", "US", "美国", ""},
+    {"英国", "GB", "英国", ""},
+    {"日本", "JP", "日本", ""},
+    {"韩国", "KR", "韩国", ""},
+};
+constexpr std::size_t kRegionCount = sizeof(kRegions) / sizeof(kRegions[0]);
+// Menu state is only touched from the input task and the LVGL-safe show call.
+bool s_region_menu_open = false;
+std::size_t s_region_selected = 0;
+
 void stop_worker(void *arg) {
     const uint32_t minutes = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(arg));
     if (!ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(minutes * 60000u)) && s_radio_active.load()) {
@@ -152,6 +176,8 @@ void catalog_worker(void *arg) {
     vTaskDelete(nullptr);
 }
 
+std::atomic<bool> s_catalog_force{false};
+
 void start_catalog() {
 #ifdef PASSPORT_RADIO_HLS_TEST
     // Keep the known test matrix visible; city discovery would replace it.
@@ -163,8 +189,12 @@ void start_catalog() {
     xSemaphoreTake(s_catalog_commit, portMAX_DELAY);
     bool idle = false;
     // Reserve before task creation; a fast worker cannot leave a stale handle.
+    // A region change forces a fresh lookup even though one already installed.
+    const bool force = s_catalog_force.exchange(false);
+    if (force) s_catalog_installed.store(false);
     if (!s_radio_active.load() || !s_player_ready.load() || s_catalog_installed.load() ||
         !s_catalog_running.compare_exchange_strong(idle, true)) {
+        s_catalog_force.store(force); // restore if we could not start
         xSemaphoreGive(s_catalog_commit);
         return;
     }
@@ -196,6 +226,57 @@ void on_wifi_event(WifiEvent event, const std::string &data) {
     }
 }
 
+// ----- On-device region menu -------------------------------------------------
+void show_region_menu() {
+    if (!bsp_lvgl_lock(500)) return;
+    radio_ui_show_settings(RadioSettingsPage::City, s_region_selected, radio_player_volume());
+    bsp_lvgl_unlock();
+}
+
+void close_region_menu() {
+    s_region_menu_open = false;
+    if (!bsp_lvgl_lock(500)) return;
+    radio_ui_show_main();
+    bsp_lvgl_unlock();
+}
+
+// Persist the chosen region into the profile (shared with weather/phone setup)
+// and force a fresh directory lookup so the new stations take effect at once.
+void apply_region(std::size_t index) {
+    if (index >= kRegionCount) return;
+    const RegionChoice &choice = kRegions[index];
+    home_profile_t profile;
+    home_profile_get(&profile);
+    std::snprintf(profile.country_code, sizeof(profile.country_code), "%s", choice.country_code);
+    std::snprintf(profile.city, sizeof(profile.city), "%s", choice.city);
+    std::snprintf(profile.radio_city, sizeof(profile.radio_city), "%s", choice.radio_city);
+    // An explicit region has no geolocation; clear coords so weather falls back
+    // to a placeholder rather than showing another city's forecast.
+    if (choice.country_code[0]) {
+        profile.lat[0] = '\0';
+        profile.lon[0] = '\0';
+        profile.region[0] = '\0';
+    }
+    const esp_err_t err = home_profile_set_text(&profile);
+    if (err != ESP_OK) ESP_LOGW(TAG, "Save region failed: %s", esp_err_to_name(err));
+    ESP_LOGI(TAG, "Region selected: %s (cc=%s city=%s)",
+             choice.label, choice.country_code, choice.city);
+
+    s_region_menu_open = false;
+    if (!bsp_lvgl_lock(500)) return;
+    radio_ui_show_main();
+    bsp_lvgl_unlock();
+    radio_ui_set_location(choice.country_code[0] ? choice.label
+                                                 : PASSPORT_TR("自动定位", "自動定位"));
+    // Let any in-flight catalog finish before forcing a fresh lookup, otherwise
+    // the task-create guard rejects the reload and the old stations stay.
+    s_catalog_cancel.store(true);
+    for (int waited = 0; s_catalog_running.load() && waited < 100; ++waited)
+        vTaskDelay(pdMS_TO_TICKS(50));
+    s_catalog_force.store(true); // force: ignore the one-install-per-session guard
+    start_catalog();
+}
+
 } // namespace
 
 void radio_app_init(void) {
@@ -211,6 +292,8 @@ void radio_app_start(void) {
         ESP_LOGW(TAG, "Radio App is already active");
         return;
     }
+    s_region_menu_open = false;
+    s_region_selected = 0;
     const voice_intent::Request request = voice_intent::take(APP_ID_RADIO);
     if (request.source == voice_intent::Source::Radio) {
         delete s_voice.exchange(new (std::nothrow) voice_intent::Request(request));
@@ -352,6 +435,26 @@ void radio_app_stop(void) {
 void radio_app_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
     (void)mv;
     if (!s_player_ready.load()) return;
+
+    // Region menu: long OK toggles it (handled by on_back), short up/down move,
+    // short OK confirms. Double-tap OK stays reserved for the global XiaoZhi
+    // shortcut and never reaches here.
+    if (s_region_menu_open) {
+        if (event == BTN_EVT_CLICK) {
+            if (btn == BSP_BTN_UP) {
+                s_region_selected = (s_region_selected + kRegionCount - 1) % kRegionCount;
+                show_region_menu();
+            } else if (btn == BSP_BTN_DOWN) {
+                s_region_selected = (s_region_selected + 1) % kRegionCount;
+                show_region_menu();
+            } else if (btn == BSP_BTN_OK) {
+                apply_region(s_region_selected);
+            }
+        }
+        // Long OK is consumed by on_back() -> close_region_menu().
+        return;
+    }
+
     // While the city catalog loads the shown preset is a placeholder: changing
     // or starting it would overwrite the remembered station (and overlap a
     // stream with the directory requests). Volume stays available.
@@ -386,6 +489,20 @@ void radio_app_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
     }
 }
 
+// Long OK: from the main screen it opens the region menu; from inside the menu
+// it closes the menu and lets the registry exit the app to the launcher.
+bool radio_app_on_back() {
+    if (!s_region_menu_open) {
+        s_region_selected = 0;
+        s_region_menu_open = true;
+        radio_player_set_playing(false);
+        show_region_menu();
+        return true; // consumed: stay in the app, menu now shown
+    }
+    close_region_menu();
+    return false; // let the registry navigate back to the launcher
+}
+
 const passport_app_t g_radio_app = {
     .id = APP_ID_RADIO,
     .name = PASSPORT_TR("城市收音机", "城市收音機"),
@@ -397,6 +514,7 @@ const passport_app_t g_radio_app = {
     .start = radio_app_start,
     .stop = radio_app_stop,
     .on_key = radio_app_on_key,
+    .on_back = radio_app_on_back,
     .prepare_stop = radio_app_prepare_stop,
     .key = "radio", .in_launcher = true, .openable = true, .toggleable = true,
     .streaming = true, .heap_largest_kb = 24, .heap_free_kb = 48,

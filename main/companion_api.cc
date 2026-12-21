@@ -790,6 +790,11 @@ void handle_profile_get(const cJSON *id_item, const struct sockaddr_in &peer, so
         cJSON_AddStringToObject(rep, "name", prof->name);
         cJSON_AddStringToObject(rep, "signature", prof->signature);
         cJSON_AddStringToObject(rep, "city", prof->city);
+        cJSON_AddStringToObject(rep, "region", prof->region);
+        cJSON_AddStringToObject(rep, "radio_city", prof->radio_city);
+        cJSON_AddStringToObject(rep, "country_code", prof->country_code);
+        cJSON_AddStringToObject(rep, "lat", prof->lat);
+        cJSON_AddStringToObject(rep, "lon", prof->lon);
         cJSON_AddBoolToObject(rep, "has_avatar", home_profile_has_avatar());
         cJSON_AddBoolToObject(rep, "avatar_rgb565", home_profile_avatar_is_rgb565());
         cJSON_AddNumberToObject(rep, "theme", static_cast<int>(settings_get_theme()));
@@ -819,7 +824,12 @@ void handle_profile_set(const cJSON *root, const cJSON *id_item,
 
     if (!apply_field("name", prof->name, HOME_NAME_MAX) ||
         !apply_field("signature", prof->signature, HOME_SIGNATURE_MAX) ||
-        !apply_field("city", prof->city, HOME_CITY_MAX)) {
+        !apply_field("city", prof->city, HOME_CITY_MAX) ||
+        !apply_field("region", prof->region, HOME_REGION_MAX) ||
+        !apply_field("radio_city", prof->radio_city, HOME_CITY_MAX) ||
+        !apply_field("country_code", prof->country_code, sizeof(prof->country_code)) ||
+        !apply_field("lat", prof->lat, HOME_COORD_MAX) ||
+        !apply_field("lon", prof->lon, HOME_COORD_MAX)) {
         send_json_reply(peer, peer_len, make_reply_base(id_item, false, "text_too_long"));
         return;
     }

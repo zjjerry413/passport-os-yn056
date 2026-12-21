@@ -79,6 +79,21 @@ bool home_profile_coordinates_valid(const char *lat, const char *lon) {
         (coordinate_valid(lat, -90, 90) && coordinate_valid(lon, -180, 180)));
 }
 
+// Radio country selection. Empty means "follow IP geolocation". Country codes
+// are ISO 3166-1 alpha-2 as used by radio-browser.info; keep a whitelist so a
+// malformed phone payload cannot poison the catalog query.
+static bool country_code_valid(const char *code) {
+    if (!code || !code[0]) return true;
+    static const char *const kAllowed[] = {
+        "CN", "HK", "MO", "TW", "US", "GB", "JP", "KR",
+        "FR", "DE", "IT", "ES", "CA", "AU", "SG", "RU",
+        "IN", "BR", "NL", "SE", "CH", "BE", "AT", "MX",
+    };
+    for (const char *allowed : kAllowed)
+        if (!strcmp(code, allowed)) return true;
+    return false;
+}
+
 void home_profile_init(void) {
     s_cards_loaded = false;
     s_avatar_loaded = false;
@@ -140,9 +155,7 @@ esp_err_t home_profile_set_text(const home_profile_t *in) {
         return ESP_ERR_INVALID_SIZE;
     }
     if (!home_profile_coordinates_valid(in->lat, in->lon) ||
-        (in->country_code[0] && strcmp(in->country_code, "CN") &&
-         strcmp(in->country_code, "HK") && strcmp(in->country_code, "MO") &&
-         strcmp(in->country_code, "TW"))) return ESP_ERR_INVALID_ARG;
+        !country_code_valid(in->country_code)) return ESP_ERR_INVALID_ARG;
 
     // 先持久化再上屏:NVS 写失败时保持旧资料,UI 永远与存储一致。
     nvs_handle_t handle;

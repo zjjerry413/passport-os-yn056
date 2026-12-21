@@ -388,9 +388,14 @@ void query_directory(const DirectoryServers &servers, const RadioLocation &locat
                      const char *field, const char *value, const char *description,
                      RadioStation *stations, std::size_t capacity, std::size_t &count,
                      RadioCatalogCancelled stop) {
-    if (cancelled(stop) || count >= capacity || !value[0] || !servers.count) return;
+    if (cancelled(stop) || count >= capacity || !servers.count) return;
+    // An empty field/value means "list this country's top stations" (used by
+    // the on-device country selector for foreign countries); still require a
+    // country code so the query is never unbounded.
+    const bool country_only = !field[0] || !value[0];
+    if (country_only && !location.country_code[0]) return;
     char encoded[160] = {}, country[16] = {};
-    url_encode(value, encoded, sizeof(encoded));
+    if (value[0]) url_encode(value, encoded, sizeof(encoded));
     url_encode(location.country_code, country, sizeof(country));
     auto *object = static_cast<char *>(std::malloc(kObjectCapacity));
     if (!object) return;
@@ -398,10 +403,17 @@ void query_directory(const DirectoryServers &servers, const RadioLocation &locat
     for (std::size_t step = 0; step < servers.count && !cancelled(stop); ++step) {
         const std::size_t i = (start + step) % servers.count;
         char url[384];
-        std::snprintf(url, sizeof(url),
-            "http://%s/json/stations/search?countrycode=%s&%s=%s&codec=MP3"
-            "&hidebroken=true&bitrateMax=96&order=clickcount&reverse=true&limit=12",
-            servers.hosts[i], country, field, encoded);
+        if (country_only) {
+            std::snprintf(url, sizeof(url),
+                "http://%s/json/stations/search?countrycode=%s&codec=MP3"
+                "&hidebroken=true&bitrateMax=96&order=clickcount&reverse=true&limit=12",
+                servers.hosts[i], country);
+        } else {
+            std::snprintf(url, sizeof(url),
+                "http://%s/json/stations/search?countrycode=%s&%s=%s&codec=MP3"
+                "&hidebroken=true&bitrateMax=96&order=clickcount&reverse=true&limit=12",
+                servers.hosts[i], country, field, encoded);
+        }
         esp_http_client_config_t config = {};
         config.url = url;
         config.timeout_ms = kHttpTimeoutMs;
@@ -445,6 +457,25 @@ std::size_t discover_for_location(RadioStation *stations, std::size_t capacity,
                                  RadioLocation *location, RadioCatalogCancelled stop,
                                  const char *voice_station = nullptr) {
     if (cancelled(stop)) return 0;
+    // Foreign countries bypass the Chinese city/state tables. List that
+    // country's top MP3 stations directly, then an optional city keyword as
+    // a broad "state" match (radio-browser stores foreign regions in state).
+    const char *cc = location->country_code;
+    const bool domestic = !cc[0] || !std::strcmp(cc, "CN") || !std::strcmp(cc, "HK") ||
+                          !std::strcmp(cc, "MO") || !std::strcmp(cc, "TW");
+    if (!domestic) {
+        const DirectoryServers servers = directory_servers(stop);
+        std::size_t count = 0;
+        query_directory(servers, *location, "", "", PASSPORT_TR("国家电台 · 网络直播", "國家電台 · 網路直播"),
+                        stations, capacity, count, stop);
+        if (cancelled(stop)) return 0;
+        for (const auto &preset : kRadioPresets) {
+            if (count >= capacity) break;
+            if (!duplicate_url(stations, count, preset.url)) stations[count++] = preset;
+        }
+        ESP_LOGI(kTag, "Country catalog %s: %u stations", cc, (unsigned)count);
+        return count;
+    }
     const CityTranslation *city = find_city(location->search_city[0] ? location->search_city : location->city,
                                             location->region);
     if (city) {
@@ -601,7 +632,13 @@ std::size_t radio_catalog_discover_location(const RadioLocation &preferred,
                                            RadioLocation *location, RadioCatalogCancelled stop,
                                            const char *voice_station) {
     if (!stations || !capacity || !location || cancelled(stop)) return 0;
-    if (!preferred.city[0]) return radio_catalog_discover(stations, capacity, location, stop);
+    // A selected foreign country is a valid query even with no city (list that
+    // country's top stations). Only an entirely empty preference falls back to
+    // IP geolocation.
+    const char *pcc = preferred.country_code;
+    const bool foreign = pcc[0] && std::strcmp(pcc, "CN") && std::strcmp(pcc, "HK") &&
+                         std::strcmp(pcc, "MO") && std::strcmp(pcc, "TW");
+    if (!preferred.city[0] && !foreign) return radio_catalog_discover(stations, capacity, location, stop);
     *location = preferred;
     if (!location->country_code[0]) copy_text(location->country_code, sizeof(location->country_code), "CN");
 #ifdef ESP_PLATFORM

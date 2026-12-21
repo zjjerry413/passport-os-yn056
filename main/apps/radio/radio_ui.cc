@@ -105,8 +105,8 @@ lv_obj_t *s_wifi_bars[3];
 lv_obj_t *s_meter;
 lv_obj_t *s_volume_value;
 lv_obj_t *s_volume_bar;
-lv_obj_t *s_settings_rows[8];
-lv_obj_t *s_settings_labels[8];
+lv_obj_t *s_settings_rows[12]; // region quick-pick has 9 rows
+lv_obj_t *s_settings_labels[12];
 lv_obj_t *s_pair_dot;
 lv_obj_t *s_dial_needle;
 lv_obj_t *s_dial_glow;
@@ -673,7 +673,7 @@ void build_main() {
     std::memset(s_drawn_levels, 0, sizeof(s_drawn_levels));
     lv_obj_add_event_cb(s_meter, draw_meter, LV_EVENT_DRAW_MAIN, nullptr);
     s_play_icon=make_label(s_main_group,"",0,0,1,kAmber);lv_obj_add_flag(s_play_icon,LV_OBJ_FLAG_HIDDEN);
-    s_main_hint=ui_pixel_footer(s_main_group,PASSPORT_TR("上下换台 · 确定播放", "上下換台 · 確定播放"),PASSPORT_TR("长按：上下音量 · 确定返回", "長按：上下音量 · 確定返回"),&buddy_font_16);
+    s_main_hint=ui_pixel_footer(s_main_group,PASSPORT_TR("上下换台 · 确定播放", "上下換台 · 確定播放"),PASSPORT_TR("长按选地区 · 再长按返回", "長按選地區 · 再長按返回"),&buddy_font_16);
 
     apply_network();
     apply_station();
@@ -817,8 +817,11 @@ void build_settings(RadioSettingsPage page, std::size_t selected, uint8_t volume
     static constexpr const char *kMenuItems[] = {
         "音量", PASSPORT_TR("城市电台", "城市電台"), PASSPORT_TR("定时播放", "定時播放"), PASSPORT_TR("屏幕设置", "螢幕設定"), PASSPORT_TR("网络设置", "網路設定"), PASSPORT_TR("蓝牙", "藍牙"), "返回",
     };
+    // On-device region quick-pick. Index mapping is shared with app_radio.cc
+    // (see kRegions there) — keep the order in sync.
     static constexpr const char *kCityItems[] = {
-        PASSPORT_TR("自动定位", "自動定位"), "北京", "上海", "广州", "深圳", "长沙", "杭州", "成都",
+        PASSPORT_TR("自动定位", "自動定位"), "北京", "上海", "广州", "深圳",
+        "美国", "英国", "日本", "韩国",
     };
     static constexpr const char *kSleepTimerItems[] = {
         PASSPORT_TR("无定时", "無定時"), PASSPORT_TR("15 分钟", "15 分鐘"), PASSPORT_TR("30 分钟", "30 分鐘"), PASSPORT_TR("60 分钟", "60 分鐘"), PASSPORT_TR("90 分钟", "90 分鐘"), "返回",
@@ -882,9 +885,11 @@ void build_settings(RadioSettingsPage page, std::size_t selected, uint8_t volume
     const bool compact = item_count > 3;
     const bool extra_compact = item_count > 6;
     const bool city_rows = item_count >= 8;
-    const int first_y = city_rows ? 34 : (extra_compact ? 39 : (compact ? 45 : 70));
-    const int row_height = city_rows ? 27 : (extra_compact ? 29 : (compact ? 32 : 42));
-    const int row_gap = city_rows ? 30 : (extra_compact ? 34 : (compact ? 38 : 55));
+    // [YN056] Square 240 screen: the region list has 9 rows. Fit all of them
+    // above the bottom capsule (starts y=217) with room to spare.
+    const int first_y = city_rows ? 26 : (extra_compact ? 39 : (compact ? 45 : 70));
+    const int row_height = city_rows ? 19 : (extra_compact ? 29 : (compact ? 32 : 42));
+    const int row_gap = city_rows ? 21 : (extra_compact ? 34 : (compact ? 38 : 55));
     s_settings_row_count = item_count;
     if (s_settings_selected >= item_count) s_settings_selected = 0;
 
