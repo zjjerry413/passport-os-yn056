@@ -914,15 +914,14 @@ void create_ui() {
     s_lbl_feels = nullptr;
 
     // ---- 底部艺术底图 (y160..268):A8 alpha 图 + 磷光色 recolor,全宽出血 ----
-    // [YN056 修复] 这张 A8 网点图是给深色霓虹主题的磷光效果设计的。
-    // 在雾白蓝/麦芽黄等浅色主题下,网点渲染成杂乱的黑白点、看着模糊不正常,
-    // 因此浅色主题直接隐藏;深色主题保留,并补上 recolor_opa 让着色真正生效。
+    // [YN056 修复] 这张 A8 网点图渲染在真机上是杂乱的黑白点、看着模糊不正常,
+    // 用户明确要求去掉。所有主题统一隐藏,底部改为干净的纯色背景 + 信息文字。
     s_band_img = lv_image_create(s_screen);
     lv_image_set_src(s_band_img, &s_band_dsc[s_band_index]);
     lv_obj_set_pos(s_band_img, 0, 160);
     lv_obj_set_style_image_recolor(s_band_img, lv_color_hex(kBand), 0);
     lv_obj_set_style_image_recolor_opa(s_band_img, LV_OPA_COVER, 0);
-    if (ui_theme_is_light()) lv_obj_add_flag(s_band_img, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(s_band_img, LV_OBJ_FLAG_HIDDEN);
 
     // ---- 按键提示:底黑条 + 1px 细分隔线 + 提拉 6px 安全边距 ----
     px_block(s_screen, 0, 214, 240, 1, kPhosBorder);
