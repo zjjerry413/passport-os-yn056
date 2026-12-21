@@ -142,10 +142,12 @@ void set_badge_color(uint32_t color) {
 void show_companion(bool visible) {
     if (!s_companion) return;
     if (visible) {
-        // [YN056 v12] 240 方屏:吉祥物 y70..182,提示文字贴其下 y186,
-        // footer 在 y218。原 y212 会让文字溢出屏幕底部并与 footer 重叠。
+        // [YN056 v27] 240 方屏:吉祥物脸 y70..162、波形 y≈166..180,
+        // 底部胶囊 y217..236。对话容器原来放 y186、两行高 44px 到 y230,
+        // 第二行 AI 回复被胶囊压住。上移到 y170 → y170..214,
+        // 两行对话完整落在胶囊之上(留 3px 间隙)。
         lv_obj_remove_flag(s_companion, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_pos(s_msg_container, 12, 186);
+        lv_obj_set_pos(s_msg_container, 12, 170);
         lv_obj_set_height(s_msg_container, text_height_for_lines(2));
     } else {
         lv_obj_add_flag(s_companion, LV_OBJ_FLAG_HIDDEN);
