@@ -1,8 +1,8 @@
 // components/bsp/src/bsp_button.c
-// [YN056 port] 三个独立 GPIO 按键,物理键位(左→右)= GPIO3 / GPIO0 / GPIO4。
-// v8: UP=GPIO3(最左,向左+音量减) / OK=GPIO0(中间,确定) / DOWN=GPIO4(最右,向右+音量加,BOOT)。
-// 音量符号已在 v6 翻好(UP->音量减, DOWN->音量加),本次不动音量,只重排 GPIO。
-// 唤醒脚固定 BOOT 键 GPIO4(见 bsp_pins.h BSP_WAKE_GPIO),与确定解耦。
+// [YN056 port] 三个独立 GPIO 按键,物理键位(左→右)= GPIO0 / GPIO4 / GPIO3。
+// v10: UP=GPIO0(最左,向左+音量减) / OK=GPIO4(中间,确定+BOOT) / DOWN=GPIO3(最右,向右+音量加)。
+// 音量符号 v6 已翻好(UP->音量减, DOWN->音量加),与导航一致,不动。
+// 唤醒脚固定 BOOT 键 GPIO4(见 bsp_pins.h BSP_WAKE_GPIO),即中间"确定"键。
 // 原版是 ADC 三键共用一脚;YN056 是独立 GPIO,改用 iot_button 的 GPIO 设备。
 // 为保持上层接口不变,bsp_button_read_mv() 用 GPIO 电平模拟原 ADC 电压语义:
 //   松开 -> 3000mV;按下 UP->80 / DOWN->300 / OK->600 mV
