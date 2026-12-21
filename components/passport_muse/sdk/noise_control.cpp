@@ -14,6 +14,12 @@
  * limitations under the License.
  */
 
+// [YN056 port] ESP32-S3 has no CONFIG_IDF_TARGET_ESP32C3 macro. Define it to 0
+// so the C3-only memory optimizations below compile (and correctly disable).
+#ifndef CONFIG_IDF_TARGET_ESP32C3
+#define CONFIG_IDF_TARGET_ESP32C3 0
+#endif
+
 #include "noise_control.h"
 #include "stack_monitor.h"
 #include "noise_upgrade.h"
