@@ -108,7 +108,10 @@ CONFIG_LWIP_TCPIP_RECVMBOX_SIZE=16
 # 12 slots cost 24 B per TCP socket; pbuf memory stays bounded by TCP_WND.
 CONFIG_LWIP_TCP_RECVMBOX_SIZE=12
 CONFIG_LWIP_TCP_SACK_OUT=y
-CONFIG_FREERTOS_IDLE_TASK_STACKSIZE=768
+# YN056 S3 is dual-core: IDLE1 runs on CPU1 and, with tickless idle + light
+# sleep, the idle hook needs far more than the C3-era 768 B. 768 caused an
+# "A stack overflow in task IDLE1" reboot loop on first boot. 4096 B is safe.
+CONFIG_FREERTOS_IDLE_TASK_STACKSIZE=4096
 
 # Bluetooth LE (NimBLE)
 CONFIG_BT_ENABLED=y
