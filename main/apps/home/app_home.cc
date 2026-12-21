@@ -905,7 +905,7 @@ void create_ui() {
     // ---- 底部艺术底图 (y240..320):A8 alpha 图 + 磷光绿 recolor,全宽出血 ----
     s_band_img = lv_image_create(s_screen);
     lv_image_set_src(s_band_img, &s_band_dsc[s_band_index]);
-    lv_obj_set_pos(s_band_img, 0, 202);
+    lv_obj_set_pos(s_band_img, 0, 160);
     lv_obj_set_style_image_recolor(s_band_img, lv_color_hex(kBand), 0);
 
     // ---- 按键提示:底黑条 + 1px 细分隔线 + 提拉 6px 安全边距 ----
