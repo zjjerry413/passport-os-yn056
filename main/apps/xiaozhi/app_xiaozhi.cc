@@ -1148,17 +1148,20 @@ void xiaozhi_app_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
         return;
     }
     if (!s_app_active) return;
-    // 协议单例还没构造好之前不碰它：按键任务只有 3072 字节栈，而构造 Protocol
-    // 会走 NVS 写入（SPI-Flash 擦写）这条很深的调用链。
+    // 协议单例还没构造好之前不碰它：按键任务栈有限(v11 已从 2048 提到 4096),
+    // 而构造 Protocol 会走 NVS 写入（SPI-Flash 擦写）这条很深的调用链。
     if (!s_protocol_ready) return;
     if (event != BTN_EVT_CLICK) return;
 
     if (btn == BSP_BTN_OK) {
         post_cmd(Cmd::ToggleListen);
     } else if (btn == BSP_BTN_UP) {
-        post_cmd(Cmd::VolUp);
-    } else if (btn == BSP_BTN_DOWN) {
+        // v11:音量方向与全局统一 —— 最左(UP)=音量减, 最右(DOWN)=音量加。
+        // 原映射 UP->VolUp / DOWN->VolDown 与设置页/电台/网易云/播客全反,
+        // 是小智界面唯一漏改的入口(实测右键音量递减)。
         post_cmd(Cmd::VolDown);
+    } else if (btn == BSP_BTN_DOWN) {
+        post_cmd(Cmd::VolUp);
     }
 }
 

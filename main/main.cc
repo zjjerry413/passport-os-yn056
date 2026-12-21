@@ -80,7 +80,9 @@ static QueueHandle_t s_key_queue = nullptr;
 // those holes and prevented Xiaozhi from obtaining a contiguous decoder block.
 // ESP-IDF task stack sizes are in bytes. The serial reader only queues bytes;
 // all app entry, capture and diagnostics execute on the existing input stack.
-alignas(16) static StackType_t s_button_stack[2048 / sizeof(StackType_t)];
+// v11: 2048B 在 v10 加了物理按键诊断日志后实测爆栈(btn_poll stack overflow,
+// 连续调音量时必现重启)。提到 4096B 留出余量;注释里旧的 3072 也已过时。
+alignas(16) static StackType_t s_button_stack[4096 / sizeof(StackType_t)];
 // 2026-11-24: high-water mark was only 864 B free of 8192 (app start/stop,
 // MCP device tools and reminders all run here). +1 KB keeps a real margin.
 alignas(16) static StackType_t s_input_stack[9216 / sizeof(StackType_t)];
