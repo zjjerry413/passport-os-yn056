@@ -57,6 +57,23 @@ static volatile uint32_t s_ping_cnt = 0;     // 链路诊断:发出 ping 总数
 
 // ---- 内部工具 ----
 
+// ---- 语音通道鉴权适配 ----
+// 伴随 companion(手机 app)生态要求 HMAC 鉴权包；但 voice-src 的 Mac/Windows
+// 测试客户端发的是裸包(0x03+JSON,无 trailer),且不带配对逻辑。为兼容该客户端,
+// 本 voice app 的 UDP 通道走裸包模式：收包不校验、发包不加 trailer。
+// voice_auth_seal/open 全局函数保持原样,companion_bg_mic(手机)继续用鉴权。
+static size_t voice_wire_seal(uint8_t *buf, size_t len, size_t cap)
+{
+    (void)cap;
+    return len;   // 裸包：原样发出
+}
+
+static size_t voice_wire_open(uint8_t *buf, size_t len)
+{
+    (void)buf;
+    return len;   // 裸包：原样交上层
+}
+
 static void drop_inc(uint32_t *counter)
 {
     portENTER_CRITICAL(&s_stat_mux);
@@ -114,8 +131,7 @@ static int tx_send_parts(uint8_t type, const uint8_t *head, size_t head_len,
         s_tx_buf[0] = type;
         if (head_len > 0) memcpy(s_tx_buf + 1, head, head_len);
         if (len > 0) memcpy(s_tx_buf + 1 + head_len, payload, len);
-        size_t wire = voice_auth_seal(peer.sin_addr.s_addr, esp_timer_get_time()/1000,
-                                      s_tx_buf, 1 + head_len + len, TX_BUF_MAX + VOICE_AUTH_TRAILER);
+        size_t wire = voice_wire_seal(s_tx_buf, 1 + head_len + len, TX_BUF_MAX + VOICE_AUTH_TRAILER);
         if (!wire) {
             xSemaphoreGive(s_tx_mux);
             return -1;
@@ -214,7 +230,7 @@ static void rx_task(void *arg)
         ssize_t n = recvfrom(s_sock, rx, RX_BUF_MAX, 0,
                              (struct sockaddr *)&src, &slen);
         // n <= 0 是 SO_RCVTIMEO(200ms)到期,正常路径 → 直接落到下面的判活节拍
-        if (n > 0) n = (ssize_t)voice_auth_open(src.sin_addr.s_addr, esp_timer_get_time()/1000, rx, (size_t)n);
+        if (n > 0) n = (ssize_t)voice_wire_open(rx, (size_t)n);
         if (n > 0) {
             const uint8_t type = rx[0];
             if (type == VOICE_UDP_T_BEACON) {
