@@ -386,12 +386,12 @@ void build_ui() {
     /* 四行统计沿棋盘高度均匀铺开;14px 档落点 92/146/200/254。
        cell 变大后右侧只剩 ~76px,"标题+数值并排"会挤爆,
        改成**标题在上、数值在下**的堆叠式,数值独占整列宽。 */
-    const Row rows[] = {{"得分", &s_val_score, 107}, {PASSPORT_TR("行数", "行數"), &s_val_lines, 188}};
+    const Row rows[] = {{"得分", &s_val_score, 100}, {PASSPORT_TR("行数", "行數"), &s_val_lines, 178}};
     for (const Row &r : rows) {
         auto *caption=mk_label(s_screen,r.cap,&buddy_font_16,UI_TEXT_DIM,LV_TEXT_ALIGN_LEFT);
         lv_obj_set_pos(caption,s_panel_x,r.y);
         *r.val=mk_label(s_screen,"0",&lv_font_montserrat_20,UI_TEXT,LV_TEXT_ALIGN_LEFT);
-        lv_obj_set_width(*r.val,240-s_panel_x-12);lv_obj_set_pos(*r.val,s_panel_x,r.y+24);
+        lv_obj_set_width(*r.val,240-s_panel_x-12);lv_obj_set_pos(*r.val,s_panel_x,r.y+18);
     }
     // Values remain available to the existing scoring code and game-over panel.
     s_val_level=mk_label(s_screen,"",&lv_font_montserrat_14,UI_TEXT_DIM,LV_TEXT_ALIGN_LEFT);

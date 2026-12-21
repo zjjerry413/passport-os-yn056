@@ -837,12 +837,12 @@ void create_ui() {
     lv_obj_set_style_text_letter_space(s_lbl_name, UI_LS_BODY, 0);
     lv_obj_set_size(s_lbl_name, 90, 20);
     lv_label_set_long_mode(s_lbl_name, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_pos(s_lbl_name, 14, 176);
+    lv_obj_set_pos(s_lbl_name, 14, 168);
 
     s_lbl_sig = make_label(s_screen, &buddy_font_16, kPhosDim, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_size(s_lbl_sig, 90, 20);
     lv_label_set_long_mode(s_lbl_sig, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_pos(s_lbl_sig, 14, 196);
+    lv_obj_set_pos(s_lbl_sig, 14, 188);
 
     // Clock sits 14px below the status bar; date and city form a compact group.
     for (int i = 0; i < 5; ++i) {
