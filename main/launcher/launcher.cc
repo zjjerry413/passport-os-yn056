@@ -8,6 +8,7 @@
 #include "bsp_display.h"
 #include "ui_pixel.h"
 #include "ui/pixel_scene.h"
+#include "ui/assets/passport1944_icons.h"
 #include "app_fonts.h"
 #include "esp_log.h"
 #include "lvgl.h"
@@ -274,9 +275,29 @@ void audiobook(pixel_scene::Ink &k) {
 }
 }  // namespace iconart
 
+// 1944 官方图标派发:优先用从官方宣传图抠出的彩色图标(与网页截图一致),
+// 其余 app 回退到矢量重画图标。
+static const lv_image_dsc_t *official_icon(passport_app_id_t id) {
+    switch (id) {
+        case APP_ID_NETEASE:   case APP_ID_QQ_MUSIC: case APP_ID_MUSE: return &passport_icon_song;
+        case APP_ID_PODCAST:   return &passport_icon_podcast;
+        case APP_ID_VOICE:     case APP_ID_HOME:     case APP_ID_WIFI: return &passport_icon_weather;
+        case APP_ID_RADIO:     return &passport_icon_radio;
+        case APP_ID_REMINDERS: case APP_ID_LISTS:    return &passport_icon_remind;
+        case APP_ID_POMODORO:  case APP_ID_STOPWATCH:return &passport_icon_tomato;
+        case APP_ID_XIAOZHI:   return &passport_icon_mascot;
+        default: return nullptr;
+    }
+}
+
 // 彩色矢量图标派发:按 app id 画不同的圆润卡通图标。
 void draw_app_icon_event(lv_event_t *event) {
     pixel_scene::Ink k(event);
+    // 1944 官方图:图标本体 88x88 铺满卡片图标区,带透明背景。
+    if (const lv_image_dsc_t *pic = official_icon(s_icon_id)) {
+        k.image(pic, 0, 0);
+        return;
+    }
     using namespace iconart;
     switch (s_icon_id) {
         case APP_ID_XIAOZHI:  robot(k); break;

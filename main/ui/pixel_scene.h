@@ -82,5 +82,18 @@ struct Ink {
         d.round_end = 1;
         lv_draw_line(layer, &d);
     }
+    // 从 1944 官方宣传图抠出的彩色图标(ARGB8888),直接按原尺寸绘制。
+    void image(const lv_image_dsc_t *dsc, int x, int y) {
+        if (!dsc) return;
+        lv_area_t a{origin.x1 + x, origin.y1 + y,
+                    origin.x1 + x + (int)dsc->header.w - 1,
+                    origin.y1 + y + (int)dsc->header.h - 1};
+        if (!visible(a)) return;
+        lv_draw_image_dsc_t d;
+        lv_draw_image_dsc_init(&d);
+        d.src = dsc;
+        d.opa = LV_OPA_COVER;
+        lv_draw_image(layer, &d, &a);
+    }
 };
 } // namespace pixel_scene
