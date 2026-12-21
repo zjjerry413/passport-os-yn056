@@ -603,7 +603,17 @@ void launcher_ui_init(void) {
     lv_label_set_long_mode(s_app_title, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_align(s_app_title, LV_TEXT_ALIGN_CENTER, 0);
 
-    ui_pixel_footer(s_screen, PASSPORT_TR("上下选择 · 确定打开", "上下選擇 · 確定開啟"), PASSPORT_TR("长按确定返回首页", "長按確定返回首頁"), &buddy_font_16);
+    // [YN056] 原版 footer 两行贴底(y196/218)正好压在应用卡片(y84..230)下半部,
+    // 遮挡主菜单内容。改为状态栏(y0..24)下方 y27 的空白行单行精简显示,
+    // 不再占用卡片区域。
+    lv_obj_t *keys_hint = ui_pixel_label(s_screen,
+        PASSPORT_TR("上下选择 · 确定打开 · 长按返回", "上下選擇 · 確定開啟 · 長按返回"),
+        &buddy_font_16, UI_TEXT_DIM);
+    lv_obj_set_pos(keys_hint, 12, 27);
+    lv_obj_set_size(keys_hint, 216, 20);
+    lv_obj_set_style_text_align(keys_hint, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_opa(keys_hint, LV_OPA_80, 0);
+    lv_label_set_long_mode(keys_hint, LV_LABEL_LONG_MODE_DOTS);
 
     update_card_content();
     launcher_ui_update_status();

@@ -41,17 +41,20 @@
 
 // ============================================================================
 // [YN056 port] 按键:三个独立 GPIO,低电平按下(内部上拉)
-//   BOOT/唤醒 = GPIO4, 音量+ = GPIO3, 音量- = GPIO0
-// 映射成 passport-os 的三键语义:
-//   UP(上/左) = 音量- GPIO0   —— 实测音量+ 在屏幕上是"向下/右",交换后符合直觉
-//   DOWN(下/右)= 音量+ GPIO3
-//   OK(确定)  = BOOT/唤醒 GPIO4
+// 物理位置(从左到右): 左=GPIO4(BOOT), 中=GPIO0, 右=GPIO3
+// passport-os 三键语义(用户实测指定):
+//   UP(上/左)  = GPIO4 最左键 —— 向左/向上导航
+//   DOWN(下/右)= GPIO0 中间键 —— 向右/向下导航
+//   OK(确定)   = GPIO3 最右键 —— 确定/长按返回/深睡唤醒
 // ============================================================================
 #define BSP_BTN_COUNT        3
-#define BSP_BTN_UP_GPIO      0      // 音量- (屏幕左/上导航)
-#define BSP_BTN_DOWN_GPIO    3      // 音量+ (屏幕右/下导航)
-#define BSP_BTN_OK_GPIO      4      // BOOT/唤醒
+#define BSP_BTN_UP_GPIO      4      // 最左键(BOOT) — 向左
+#define BSP_BTN_DOWN_GPIO    0      // 中间键 — 向右
+#define BSP_BTN_OK_GPIO      3      // 最右键 — 确定
 #define BSP_BTN_ACTIVE_LEVEL 0      // 低电平按下
+// 深睡唤醒脚固定为物理 BOOT 键 GPIO4(最左),与"确定"语义解耦:
+// 用户要求最右键做确定键,但开机唤醒仍用最左的 BOOT 键。
+#define BSP_WAKE_GPIO        4
 
 // bsp_button_read_mv() 兼容接口:GPIO 按键没有 ADC 分压,
 // 这里用"哪键按下"编码成伪电压,供依赖该接口的 UI 使用。
