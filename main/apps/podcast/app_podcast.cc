@@ -282,7 +282,12 @@ void fetch_task(void *arg) {
             auto &item = job.programs.items[job.programs.count++];
             item = {};
             item.id = entries[i].album_id;
-            std::snprintf(item.title, sizeof(item.title), "%s", entries[i].name);
+            // 有界拷贝,避免 -Wformat-truncation 把整个条目数组当作潜在超长源。
+            const char *src = entries[i].name;
+            std::size_t length = 0;
+            while (length + 1 < sizeof(item.title) && src[length]) ++length;
+            std::memcpy(item.title, src, length);
+            item.title[length] = '\0';
         }
         job.ok = true;
     } else {
