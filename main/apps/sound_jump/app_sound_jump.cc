@@ -44,7 +44,12 @@ void rect(lv_layer_t *layer,int x,int y,int w,int h,uint32_t color){
 }
 void draw(lv_event_t *e){
  lv_layer_t *layer=lv_event_get_layer(e);lv_area_t a;lv_obj_get_coords(arena,&a);
- auto block=[&](int x,int y,int w,int h,uint32_t c){rect(layer,a.x1+x,a.y1+y,w,h,c);};
+ // [YN056 240x240 适配] 关卡数据按 240x320 设计(平台 y=148、死亡线 y=192),
+ // 240 屏的 arena 只有 150 高,直接画会让平台整排落到 arena 外被裁掉。
+ // 只压缩 Y 位置、不缩放尺寸:物理/判定 1:1 不变,画面完整落在 0..150 内。
+ constexpr int kLogicH=192, kArenaH=150;
+ auto view_y=[&](int y){return y*kArenaH/kLogicH;};
+ auto block=[&](int x,int y,int w,int h,uint32_t c){rect(layer,a.x1+x,a.y1+view_y(y),w,h,c);};
  // Sparse fixed geometry keeps the scene readable and avoids a framebuffer allocation.
  for(int i=0;i<9;i++){int x=(i*67+310-camera/4)%280-20;block(x,20+(i*31)%66,2,2,0x52616A);}
  for(int i=0;i<5;i++){int x=(i*91+600-camera/3)%470-60;block(x,112+i%2*8,52,3,0x25343C);}

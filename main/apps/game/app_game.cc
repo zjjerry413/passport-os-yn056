@@ -93,13 +93,26 @@ constexpr int kDeathFallFrames = 9;
 constexpr int kDeathFallPx = 7;
 constexpr int kPanelAnimFrames = 7;
 constexpr int kPanelShownY = 86;
-constexpr int kPanelHiddenY = 340;
+constexpr int kPanelHiddenY = 240;   // [YN056] 240 高屏外,面板完全不可见即可
+
+// [YN056 240x240 适配] 逻辑世界仍按原 240x320 的 26..284 飞行区运行,
+// 玩法/判定/手感 1:1 不变;只在渲染时把 Y 压缩到 26..206,否则管道下半截
+// 和草地会落在屏幕外被裁掉(用户反馈"最下面一排显示不出来");
+// 206 以下留给贴底的提示胶囊,避免提示压住地面。
+constexpr int kViewTop = GC_TOP;                  // 26
+constexpr int kViewBottom = 206;                  // 屏幕内飞行区下沿
+constexpr int kLogicSpan = GC_GROUND_Y - GC_TOP;  // 258
+constexpr int kViewSpan = kViewBottom - kViewTop; // 180
+inline int view_y(int y) { return kViewTop + (y - kViewTop) * kViewSpan / kLogicSpan; }
+inline int view_h(int h) { return h * kViewSpan / kLogicSpan; }
+// 管口高度取 8(原 10 压缩后约 7.9):固定 8 可让管身与管口无缝衔接。
+constexpr int kPipeLipH = 8;
 
 // 左侧实时音量条:让玩家看见"麦克风听到多少",声控游戏最重要的输入可见性。
 constexpr int kVuX = 4;
 constexpr int kVuY = 34;
 constexpr int kVuW = 6;
-constexpr int kVuH = 244;    // 34..278,不压到草地(GC_GROUND_Y=284)
+constexpr int kVuH = 244;    // 逻辑 34..278,渲染时压到 31..202
 constexpr int kVuStep = 6;   // 高度量化步长,减少无意义的重绘
 
 // 提示语(单行,不换行 —— 原来 13 个汉字宽 221px 超过 216 会折成两行压在草地上)
@@ -231,7 +244,7 @@ lv_obj_t *px_label(lv_obj_t *parent, const char *text, const lv_font_t *font,
 void build_dog(lv_obj_t *parent) {
     s_dog = lv_obj_create(parent);
     lv_obj_remove_flag(s_dog, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_pos(s_dog, GC_BIRD_X, 140);
+    lv_obj_set_pos(s_dog, GC_BIRD_X, view_y(140));
     lv_obj_set_size(s_dog, GC_BIRD_W, GC_BIRD_H);
     lv_obj_set_style_bg_opa(s_dog, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(s_dog, 0, 0);
@@ -258,16 +271,16 @@ void build_dog(lv_obj_t *parent) {
     // 9. 狗叫冒泡气泡标签 (显示在头顶上方)
     s_bark_lbl = px_label(parent, "", &buddy_font_16,
         ui_theme_get() == UI_THEME_PLAYFUL ? UI_WARNING : 0xFFE066, LV_TEXT_ALIGN_LEFT);
-    lv_obj_set_pos(s_bark_lbl, GC_BIRD_X + GC_BIRD_W + 2, 134);
+    lv_obj_set_pos(s_bark_lbl, GC_BIRD_X + GC_BIRD_W + 2, view_y(134));
 }
 
 void build_pipes(lv_obj_t *parent) {
     for (int i = 0; i < GC_PIPES; ++i) {
         s_pipe_obj[i][0] = px_block(parent, -40, 0, GC_PIPE_W, 10, kGrass, 0);
         s_pipe_obj[i][1] = px_block(parent, -40, 0, GC_PIPE_W + GC_PIPE_LIP_OVERHANG * 2,
-                                    GC_PIPE_LIP, kGrassD, 0);
+                                    kPipeLipH, kGrassD, 0);
         s_pipe_obj[i][2] = px_block(parent, -40, 0, GC_PIPE_W + GC_PIPE_LIP_OVERHANG * 2,
-                                    GC_PIPE_LIP, kGrassD, 0);
+                                    kPipeLipH, kGrassD, 0);
         s_pipe_obj[i][3] = px_block(parent, -40, 0, GC_PIPE_W, 10, kGrass, 0);
         s_pipe_last_h[i][0] = -1;
         s_pipe_last_h[i][1] = -1;
@@ -277,8 +290,8 @@ void build_pipes(lv_obj_t *parent) {
 
 // 音量条:轨道 + 填充。填充初始透明,update_vu() 按推力点亮。
 void build_vu(lv_obj_t *parent) {
-    px_block(parent, kVuX, kVuY, kVuW, kVuH, UI_SURFACE_ALT, 0);
-    s_vu_fill = px_block(parent, kVuX, kVuY, kVuW, kVuH, UI_YELLOW, 0);
+    px_block(parent, kVuX, view_y(kVuY), kVuW, view_h(kVuH), UI_SURFACE_ALT, 0);
+    s_vu_fill = px_block(parent, kVuX, view_y(kVuY), kVuW, view_h(kVuH), UI_YELLOW, 0);
     lv_obj_set_style_bg_opa(s_vu_fill, LV_OPA_TRANSP, 0);
 }
 
@@ -320,7 +333,7 @@ void set_dog_y(int y) {
     if (y == s_last_dog_y) return;
     s_last_dog_y = y;
     s_dog_y = y;
-    lv_obj_set_y(s_dog, y);
+    lv_obj_set_y(s_dog, view_y(y));
 }
 
 // 气泡:只有文本真正变化时才 lv_label_set_text;非空时跟着狗走(并避开顶栏)。
@@ -329,7 +342,7 @@ void update_bark(const char *text, int dog_y) {
     if (text[0] == '\0') return;
     int y = dog_y - 4;
     if (y < GC_TOP + 2) y = GC_TOP + 2;
-    lv_obj_set_y(s_bark_lbl, y);
+    lv_obj_set_y(s_bark_lbl, view_y(y));
 }
 
 // 音量条:高度量化后再比较,静音时整体透明(不用 HIDDEN —— 见 sync_pipes 注释)。
@@ -343,8 +356,8 @@ void update_vu(int thrust) {
         lv_obj_set_style_bg_opa(s_vu_fill, LV_OPA_TRANSP, 0);
     } else {
         if (s_last_vu_h <= 0) lv_obj_set_style_bg_opa(s_vu_fill, LV_OPA_COVER, 0);
-        lv_obj_set_size(s_vu_fill, kVuW, h);
-        lv_obj_set_y(s_vu_fill, kVuY + (kVuH - h));   // 从底部往上长
+        lv_obj_set_size(s_vu_fill, kVuW, view_h(h));
+        lv_obj_set_y(s_vu_fill, view_y(kVuY + (kVuH - h)));   // 从底部往上长
         const uint32_t c = (thrust < 85) ? UI_GRASS
                                          : (thrust < kBarkLoud ? UI_YELLOW : UI_RED);
         if (c != s_last_vu_color) {
@@ -378,17 +391,21 @@ void sync_pipes() {
         const int gap_bot = gap_top + (int)p->gap_h;
         const int lip = GC_PIPE_LIP_OVERHANG;
 
-        lv_obj_set_pos(o[0], px, GC_TOP);
-        lv_obj_set_pos(o[1], px - lip, gap_top - GC_PIPE_LIP);
-        lv_obj_set_pos(o[2], px - lip, gap_bot);
-        lv_obj_set_pos(o[3], px, gap_bot + GC_PIPE_LIP);
+        // [YN056] 管身/管口全部走 Y 映射,下身底边严格对齐 kViewBottom,
+        // 保证原本落在 y=284 的"草地"这一排现在完整显示在 230 以内。
+        const int top_y2 = view_y(gap_top - GC_PIPE_LIP);
+        const int bot_y1 = view_y(gap_bot) + kPipeLipH;
+        lv_obj_set_pos(o[0], px, kViewTop);
+        lv_obj_set_pos(o[1], px - lip, top_y2);
+        lv_obj_set_pos(o[2], px - lip, view_y(gap_bot));
+        lv_obj_set_pos(o[3], px, bot_y1);
 
-        const int top_h = gap_top - GC_TOP;
+        const int top_h = top_y2 - kViewTop;
         if (s_pipe_last_h[i][0] != top_h) {          // 高度只在回收时变化,按需 set
             lv_obj_set_size(o[0], GC_PIPE_W, top_h);
             s_pipe_last_h[i][0] = top_h;
         }
-        const int bot_h = GC_GROUND_Y - gap_bot - GC_PIPE_LIP;
+        const int bot_h = kViewBottom - bot_y1;
         if (s_pipe_last_h[i][1] != bot_h) {
             lv_obj_set_size(o[3], GC_PIPE_W, bot_h);
             s_pipe_last_h[i][1] = bot_h;
@@ -668,7 +685,7 @@ void build_ui() {
     lv_obj_set_style_radius(s_hint_lbl, 0, 0);
     lv_obj_set_style_border_width(s_hint_lbl, 0, 0);
     lv_obj_set_style_border_color(s_hint_lbl, lv_color_hex(UI_BORDER), 0);
-    lv_obj_align(s_hint_lbl, LV_ALIGN_BOTTOM_MID, 0, -6);
+    lv_obj_align(s_hint_lbl, LV_ALIGN_BOTTOM_MID, 0, -2);
 
     build_dead_panel(s_screen);
 
