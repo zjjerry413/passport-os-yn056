@@ -23,7 +23,6 @@ jobs:
         shell: bash
         run: |
           source "$IDF_PATH/export.sh"
-          python3 -m pip install --quiet --upgrade idf-component-manager 2>/dev/null || true
           mkdir -p build-yn056
           cp -f sdkconfig.defaults build-yn056/sdkconfig
           idf.py -B build-yn056 -DSDKCONFIG="$PWD/build-yn056/sdkconfig" \
