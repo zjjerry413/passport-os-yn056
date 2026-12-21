@@ -687,7 +687,7 @@ esp_err_t home_upload_start(void) {
 
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.stack_size = 6144;
-    config.max_uri_handlers = 17;
+    config.max_uri_handlers = 24;  // 19 routes registered below; 17 was too small (ESP_ERR_HTTPD_HANDLERS_FULL)
     // 10 lwIP sockets total: leave room for DNS, SNTP, control/listen sockets,
     // and a new accept before LRU eviction. Phone OS probes also use HTTP.
     config.max_open_sockets = 3;
