@@ -5,7 +5,10 @@
 // 唤醒脚固定 BOOT 键 GPIO4(见 bsp_pins.h BSP_WAKE_GPIO),与确定解耦。
 // 原版是 ADC 三键共用一脚;YN056 是独立 GPIO,改用 iot_button 的 GPIO 设备。
 // 为保持上层接口不变,bsp_button_read_mv() 用 GPIO 电平模拟原 ADC 电压语义:
-//   松开 -> 3000mV;按下 UP->600 / DOWN->300 / OK->80 mV
+//   松开 -> 3000mV;按下 UP->80 / DOWN->300 / OK->600 mV
+//   ⚠ 必须与 BSP_BTN_MV_TABLE 区间顺序一致:button_from_mv() 把
+//   [0,150)→语义0(UP), [150,450)→语义1(DOWN), [450,1000)→语义2(OK)。
+//   原 {600,300,80} 导致 UP↔OK 对调,是历次改键"越改越乱"的根因。
 #include "bsp_button.h"
 #include "bsp_pins.h"
 #include "iot_button.h"
@@ -18,6 +21,7 @@ static const char *TAG = "bsp_btn";
 
 #define BSP_BTN_PANEL_GLITCH_US (600 * 1000)
 static volatile int64_t s_ignore_until_us = 0;
+static int s_last_logged_gpio = -1;  // [诊断] 按键按下沿去重
 
 static button_handle_t s_btn[BSP_BTN_COUNT];
 static bsp_btn_cb_t    s_cb;
@@ -29,8 +33,10 @@ static const int BTN_GPIO[BSP_BTN_COUNT] = {
     BSP_BTN_DOWN_GPIO,
     BSP_BTN_OK_GPIO,
 };
-// 按下时回报的伪电压(与 BSP_BTN_MV_TABLE 三档中心对齐)
-static const uint16_t BTN_PRESSED_MV[BSP_BTN_COUNT] = { 600, 300, 80 };
+// 按下时回报的伪电压:索引顺序=UP/DOWN/OK,必须与 BSP_BTN_MV_TABLE 区间对齐。
+// UP=80→区间[0,150)→语义0(UP); DOWN=300→区间[150,450)→语义1(DOWN);
+// OK=600→区间[450,1000)→语义2(OK)。
+static const uint16_t BTN_PRESSED_MV[BSP_BTN_COUNT] = { 80, 300, 600 };
 #define BTN_RELEASED_MV 3000
 
 static const char *btn_name(int idx) {
@@ -96,8 +102,15 @@ int bsp_button_read_mv(void) {
     // 返回"当前按下键"的伪电压;多键同按时取最小索引,松开返回高电平。
     for (int i = 0; i < BSP_BTN_COUNT; i++) {
         if (gpio_get_level((gpio_num_t)BTN_GPIO[i]) == BSP_BTN_ACTIVE_LEVEL) {
+            // [诊断] 按下沿打印一次:物理GPIO + 伪电压 -> 识别语义(可长期保留)
+            if (s_last_logged_gpio != BTN_GPIO[i]) {
+                s_last_logged_gpio = BTN_GPIO[i];
+                ESP_LOGI(TAG, ">>> 物理按键 GPIO%d 按下 -> %dmV -> 识别为 %s",
+                         BTN_GPIO[i], BTN_PRESSED_MV[i], btn_name(i));
+            }
             return BTN_PRESSED_MV[i];
         }
     }
+    s_last_logged_gpio = -1;
     return BTN_RELEASED_MV;
 }
