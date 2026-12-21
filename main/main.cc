@@ -401,8 +401,8 @@ static void handle_serial_command(int c) {
         // 界面两行对话被底部控件遮挡"场景,用于验证布局修复。仅调试串口可用。
         if (app_registry_get_active() == APP_ID_XIAOZHI) {
             xiaozhi::ui_set_state(xiaozhi::State::Speaking);
-            xiaozhi::ui_set_user_text("武汉今天天气怎么样");
-            xiaozhi::ui_set_ai_text("今天是晴天,气温 26 度,适合外出散步。");
+            xiaozhi::ui_set_user_text("今天天气怎么样");
+            xiaozhi::ui_set_ai_text("晴天，26 度。");
         }
     } else if (c == '?') {
         passport_muse_log_diagnostics();
