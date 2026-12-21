@@ -606,8 +606,19 @@ void update_weather_labels(const home_profile_t *prof) {
     char pm_line[32];
     home_air_quality_label(WifiManager::GetInstance().IsConnected(), pm_line, sizeof(pm_line));
     if (s_lbl_stat) lv_label_set_text(s_lbl_stat, pm_line);
-    if (prof->lat[0] == '\0') {
+    // [YN056 修复] 用城市名判断"未设城市",而不是经纬度。
+    // 用户可能在配网页只选了城市、没带经纬度;此时仍应显示已设置的城市名。
+    if (prof->city[0] == '\0') {
         lv_label_set_text(s_lbl_city, PASSPORT_TR("未设城市", "未設城市"));
+        lv_label_set_text(s_lbl_wtext, "");
+        lv_label_set_text(s_lbl_temp, "--");
+        if (s_lbl_humidity) lv_label_set_text(s_lbl_humidity, PASSPORT_TR("湿度 --", "濕度 --"));
+        if (s_lbl_feels) lv_label_set_text(s_lbl_feels, PASSPORT_TR("体感 --", "體感 --"));
+        return;
+    }
+    // 有城市名但没有经纬度:显示城市名,天气保持占位(无坐标无法联网取天气)。
+    lv_label_set_text(s_lbl_city, prof->city);
+    if (prof->lat[0] == '\0') {
         lv_label_set_text(s_lbl_wtext, "");
         lv_label_set_text(s_lbl_temp, "--");
         if (s_lbl_humidity) lv_label_set_text(s_lbl_humidity, PASSPORT_TR("湿度 --", "濕度 --"));
@@ -902,11 +913,16 @@ void create_ui() {
 
     s_lbl_feels = nullptr;
 
-    // ---- 底部艺术底图 (y240..320):A8 alpha 图 + 磷光绿 recolor,全宽出血 ----
+    // ---- 底部艺术底图 (y160..268):A8 alpha 图 + 磷光色 recolor,全宽出血 ----
+    // [YN056 修复] 这张 A8 网点图是给深色霓虹主题的磷光效果设计的。
+    // 在雾白蓝/麦芽黄等浅色主题下,网点渲染成杂乱的黑白点、看着模糊不正常,
+    // 因此浅色主题直接隐藏;深色主题保留,并补上 recolor_opa 让着色真正生效。
     s_band_img = lv_image_create(s_screen);
     lv_image_set_src(s_band_img, &s_band_dsc[s_band_index]);
     lv_obj_set_pos(s_band_img, 0, 160);
     lv_obj_set_style_image_recolor(s_band_img, lv_color_hex(kBand), 0);
+    lv_obj_set_style_image_recolor_opa(s_band_img, LV_OPA_COVER, 0);
+    if (ui_theme_is_light()) lv_obj_add_flag(s_band_img, LV_OBJ_FLAG_HIDDEN);
 
     // ---- 按键提示:底黑条 + 1px 细分隔线 + 提拉 6px 安全边距 ----
     px_block(s_screen, 0, 214, 240, 1, kPhosBorder);
