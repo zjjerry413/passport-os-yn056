@@ -139,11 +139,14 @@ void start() {
     s_phase = label("", &pomodoro_font_20, UI_ACCENT, 12, 49, 216, 28);
     s_time = label("", &pomodoro_digits_48, UI_TEXT, 12, 90, 216, 62);
     s_status = label("", &buddy_font_16, UI_TEXT_DIM, 12, 154, 216, 24);
-    lv_obj_t *track = block(s_screen, 24, 189, kProgressWidth, 6, UI_SURFACE_ALT);
+    // [YN056] 底部胶囊从 y=217 开始且背景不透明,原来的计数文字在 206..220
+    // 会被胶囊盖住下沿("已完成 N 轮专注"看不全)。进度条/圆点/计数整体上移 5px,
+    // 让计数落在 201..215,与胶囊之间留 2px 空隙。
+    lv_obj_t *track = block(s_screen, 24, 184, kProgressWidth, 6, UI_SURFACE_ALT);
     s_progress = block(track, 0, 0, 1, 6, UI_ACCENT);
     for (unsigned i = 0; i < 4; ++i)
-        s_dots[i] = block(s_screen, 74 + i * 25, 198, 17, 5, UI_SURFACE_ALT);
-    s_count = label("", &buddy_font_16, UI_TEXT_DIM, 12, 206, 216, 14);
+        s_dots[i] = block(s_screen, 74 + i * 25, 193, 17, 5, UI_SURFACE_ALT);
+    s_count = label("", &buddy_font_16, UI_TEXT_DIM, 12, 201, 216, 14);
     s_primary = ui_pixel_footer(s_screen, "", PASSPORT_TR("长按确定返回", "長按確定返回"), &buddy_font_16);
     s_battery_updated_us = 0;
     refresh();
