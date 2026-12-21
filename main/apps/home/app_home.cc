@@ -916,6 +916,14 @@ void create_ui() {
     lv_obj_set_width(s_lbl_footer, kContentW);
     lv_obj_align(s_lbl_footer, LV_ALIGN_BOTTOM_MID, 0, -6);
     lv_label_set_long_mode(s_lbl_footer, LV_LABEL_LONG_MODE_DOTS);
+    // [YN056 v13] 底部提示做成浅色圆角标签条,呼应宣传图的胶囊风格。
+    // 首页 footer 会在按键提示/天气信息间轮换,用浅底而非亮黄,保证信息行可读。
+    lv_obj_set_style_bg_color(s_lbl_footer, lv_color_hex(UI_SURFACE), 0);
+    lv_obj_set_style_bg_opa(s_lbl_footer, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(s_lbl_footer, 9, 0);
+    lv_obj_set_style_pad_ver(s_lbl_footer, 2, 0);
+    lv_obj_set_style_border_width(s_lbl_footer, 1, 0);
+    lv_obj_set_style_border_color(s_lbl_footer, lv_color_hex(UI_BORDER), 0);
 }
 
 constexpr uint16_t kJpegMcuHeight = 16;
