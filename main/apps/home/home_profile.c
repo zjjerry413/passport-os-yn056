@@ -89,8 +89,8 @@ static bool country_code_valid(const char *code) {
         "FR", "DE", "IT", "ES", "CA", "AU", "SG", "RU",
         "IN", "BR", "NL", "SE", "CH", "BE", "AT", "MX",
     };
-    for (const char *allowed : kAllowed)
-        if (!strcmp(code, allowed)) return true;
+    for (size_t i = 0; i < sizeof(kAllowed) / sizeof(kAllowed[0]); ++i)
+        if (!strcmp(code, kAllowed[i])) return true;
     return false;
 }
 
