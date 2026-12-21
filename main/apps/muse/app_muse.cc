@@ -101,9 +101,9 @@ int mix(int from, int to, uint32_t elapsed) {
     return to + (from - to) * remain * remain / (280 * 280);
 }
 void composition(int layout, uint32_t now) {
-    const int target_size = layout == 2 ? 96 : layout == 1 ? 128 : 192;
-    const int target_y = layout == 2 ? 28 : layout == 1 ? 48 : 42;
-    const int target_status = layout == 2 ? 126 : layout == 1 ? 189 : 228;
+    const int target_size = layout == 2 ? 88 : layout == 1 ? 112 : 148;
+    const int target_y = layout == 2 ? 32 : layout == 1 ? 44 : 40;
+    const int target_status = layout == 2 ? 124 : layout == 1 ? 170 : 196;
     if (layout != s_layout) {
         s_layout = layout; s_layout_at = now;
         s_from_size = s_size; s_from_y = s_y; s_from_status = s_status_y;
@@ -123,9 +123,9 @@ void composition(int layout, uint32_t now) {
     visible(s_reply, layout == 2 && age >= 280);
     visible(s_detail, layout != 2 && age >= 280);
     if (layout != 2) {
-        int dy = layout == 1 ? 216 : 252;
+        int dy = layout == 1 ? 194 : 210;
         if (lv_obj_get_y(s_detail) != dy) {
-            lv_obj_set_y(s_detail,dy); lv_obj_set_height(s_detail,layout == 1 ? 44 : 20);
+            lv_obj_set_y(s_detail,dy); lv_obj_set_height(s_detail,layout == 1 ? 30 : 20);
         }
     }
 }
@@ -250,9 +250,9 @@ void refresh() {
     ui_pixel_label_set_text(s_action, action);
     int layout = showing_reply ? 2 : guidance ? 1 : 0;
     if (!s_started) {
-        s_size = s_from_size = layout == 2 ? 96 : layout == 1 ? 128 : 192;
-        s_y = s_from_y = layout == 2 ? 28 : layout == 1 ? 48 : 42;
-        s_status_y = s_from_status = layout == 2 ? 126 : layout == 1 ? 189 : 228;
+        s_size = s_from_size = layout == 2 ? 88 : layout == 1 ? 112 : 148;
+        s_y = s_from_y = layout == 2 ? 32 : layout == 1 ? 44 : 40;
+        s_status_y = s_from_status = layout == 2 ? 124 : layout == 1 ? 170 : 196;
         s_layout = layout; s_layout_at = now - 280;
         lv_image_set_scale(s_avatar,s_size*256/64);lv_obj_set_pos(s_avatar,(240-s_size)/2,s_y);
         lv_obj_set_y(s_status,s_status_y);s_started = true;
@@ -298,7 +298,7 @@ void start() {
     lv_obj_set_style_image_colorkey(s_avatar,&kTransparent,0);
     s_status = label("",228,24,UI_TEXT);
     s_detail = label("",252,20,UI_TEXT_DIM);
-    s_reply = label("",154,108,UI_TEXT);
+    s_reply = label("",150,66,UI_TEXT);
     lv_obj_set_style_text_align(s_reply,LV_TEXT_ALIGN_LEFT,0);
     lv_obj_set_style_text_line_space(s_reply,2,0);
     s_action = ui_pixel_footer(s_screen,"",PASSPORT_TR("长按确定返回", "長按確定返回"),&buddy_font_16);

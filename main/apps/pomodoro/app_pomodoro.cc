@@ -142,8 +142,8 @@ void start() {
     lv_obj_t *track = block(s_screen, 24, 189, kProgressWidth, 6, UI_SURFACE_ALT);
     s_progress = block(track, 0, 0, 1, 6, UI_ACCENT);
     for (unsigned i = 0; i < 4; ++i)
-        s_dots[i] = block(s_screen, 74 + i * 25, 215, 17, 5, UI_SURFACE_ALT);
-    s_count = label("", &buddy_font_16, UI_TEXT_DIM, 12, 233, 216, 24);
+        s_dots[i] = block(s_screen, 74 + i * 25, 198, 17, 5, UI_SURFACE_ALT);
+    s_count = label("", &buddy_font_16, UI_TEXT_DIM, 12, 206, 216, 14);
     s_primary = ui_pixel_footer(s_screen, "", PASSPORT_TR("长按确定返回", "長按確定返回"), &buddy_font_16);
     s_battery_updated_us = 0;
     refresh();

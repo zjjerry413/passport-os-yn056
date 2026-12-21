@@ -1327,20 +1327,20 @@ void build_ui() {
     lv_label_set_long_mode(player_title, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_line_space(player_title, 2, 0);
 
-    player_note = make_label(player_group, "", 12, 172, 216, 20, UI_WARNING,
+    player_note = make_label(player_group, "", 12, 160, 216, 18, UI_WARNING,
                              &buddy_font_16, LV_TEXT_ALIGN_CENTER);
-    player_meter = make_box(player_group, 12, 194, 216, 30, UI_BG);
+    player_meter = make_box(player_group, 12, 178, 216, 16, UI_BG);
     std::memset(meter_value, 0, sizeof(meter_value));
     lv_obj_add_event_cb(player_meter, draw_meter, LV_EVENT_DRAW_MAIN, nullptr);
 
     progress_px = 1;
-    player_progress = make_box(player_group, 12, 231, 216, 10, UI_BG);
+    player_progress = make_box(player_group, 12, 198, 216, 8, UI_BG);
     lv_obj_set_style_bg_opa(player_progress, LV_OPA_TRANSP, 0);
     lv_obj_add_event_cb(player_progress, draw_player_progress, LV_EVENT_DRAW_MAIN, nullptr);
 
-    player_time = make_label(player_group, "", 12, 245, 142, 20, UI_TEXT_DIM,
+    player_time = make_label(player_group, "", 12, 208, 142, 14, UI_TEXT_DIM,
                              &lv_font_montserrat_14, LV_TEXT_ALIGN_LEFT);
-    player_quality = make_label(player_group, "", 158, 245, 70, 20, UI_TEXT_DIM,
+    player_quality = make_label(player_group, "", 158, 208, 70, 14, UI_TEXT_DIM,
                                 &lv_font_montserrat_14, LV_TEXT_ALIGN_RIGHT);
 
     footer_primary = ui_pixel_footer(screen, "", "", &buddy_font_16);

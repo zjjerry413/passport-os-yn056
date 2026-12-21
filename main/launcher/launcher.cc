@@ -21,7 +21,7 @@ static const char *TAG = "launcher";
 namespace {
 
 constexpr int kIconSize = 88;
-constexpr int kTitleY = 110;
+constexpr int kTitleY = 94;
 
 // 旅行仪器配色:与首页(app_home.cc)完全同源,风格统一。
 #define kBg (UI_BG)          // 屏底炭黑
@@ -47,16 +47,16 @@ size_t s_selected_index;
 void draw_catalogue_stage(lv_event_t *event) {
     pixel_scene::Ink ink(event);
     if (ui_theme_is_studio()) {
-        ink.rbox(0, 0, 216, 146, UI_SURFACE, 10, UI_BORDER, 1);
+        ink.rbox(0, 0, 216, 120, UI_SURFACE, 10, UI_BORDER, 1);
         ink.rbox(14, 12, 24, 4, s_icon_color ? s_icon_color : UI_ACCENT, 2);
-        ink.rbox(74, 28, 68, 68, UI_SURFACE_ALT, 10);
+        ink.rbox(74, 20, 68, 68, UI_SURFACE_ALT, 10);
         return;
     }
     // A single ticket: notched corners and one accent tab. The page number in
     // the corner is the only position cue, so no brackets or pager dots.
-    ink.box(0, 0, 216, 146, UI_SURFACE);
+    ink.box(0, 0, 216, 120, UI_SURFACE);
     for (int x : {0, 210}) {
-        ink.box(x, 0, 6, 6, UI_BG); ink.box(x, 140, 6, 6, UI_BG);
+        ink.box(x, 0, 6, 6, UI_BG); ink.box(x, 114, 6, 6, UI_BG);
     }
     ink.box(14, 12, 14, 2, UI_ACCENT);
 }
@@ -121,356 +121,183 @@ void draw_icon_accents(lv_event_t *event) {
 // One line-icon vocabulary: a 17x17 grid of 3px cells drawn in the app color,
 // strokes one cell wide, no fills or second tone. Each glyph is centered on
 // the grid, so new apps add one table entry instead of hand-placed strokes.
-constexpr int kGlyphCells = 17;
-constexpr int kGlyphCell = 3;
-constexpr int kGlyphOrigin = (kIconSize - kGlyphCells * kGlyphCell) / 2;
-struct IconGlyph {
-    passport_app_id_t id;
-    const char *rows[kGlyphCells];
-};
-constexpr IconGlyph kIconGlyphs[] = {
-    {APP_ID_XIAOZHI, {  // antenna robot
-        ".................",
-        ".......###.......",
-        "........#........",
-        "..#############..",
-        "..#...........#..",
-        "..#...........#..",
-        "###...#...#...###",
-        "###...#...#...###",
-        "###...........###",
-        "..#...........#..",
-        "..#....###....#..",
-        "..#...........#..",
-        "..#############..",
-        "........#........",
-        ".....#######.....",
-        ".................",
-        ".................",
-    }},
-    {APP_ID_RADIO, {  // radio with antenna
-        ".................",
-        ".........##......",
-        ".......##........",
-        ".....##..........",
-        "...##............",
-        "#################",
-        "#...............#",
-        "#...............#",
-        "#.######..#####.#",
-        "#.........#...#.#",
-        "#.######..#.#.#.#",
-        "#.........#...#.#",
-        "#.######..#####.#",
-        "#...............#",
-        "#################",
-        ".................",
-        ".................",
-    }},
-    {APP_ID_PODCAST, {  // broadcast waves and stand
-        ".................",
-        ".....#######.....",
-        "...##.......##...",
-        "..#...........#..",
-        ".#....#####....#.",
-        ".#...#.....#...#.",
-        ".#..#.......#..#.",
-        ".#..#..###..#..#.",
-        ".#..#..#.#..#..#.",
-        ".#..#..###..#..#.",
-        ".#...#.....#...#.",
-        "..#.....#.....#..",
-        "...#....#....#...",
-        "........#........",
-        "........#........",
-        ".....#######.....",
-        ".................",
-    }},
-    {APP_ID_AUDIOBOOK, {  // open book
-        ".................",
-        ".................",
-        "..######.######..",
-        ".#......#......#.",
-        ".#......#......#.",
-        ".#..###.#.###..#.",
-        ".#......#......#.",
-        ".#..###.#.###..#.",
-        ".#......#......#.",
-        ".#..###.#.###..#.",
-        ".#......#......#.",
-        ".#......#......#.",
-        ".#......#......#.",
-        "..######.######..",
-        "........#........",
-        ".................",
-        ".................",
-    }},
-    {APP_ID_QQ_MUSIC, {  // headphones
-        ".................",
-        "......#####......",
-        "....#########....",
-        "...###.....###...",
-        "..##.........##..",
-        ".##...........##.",
-        ".##...........##.",
-        ".##...........##.",
-        ".####.......####.",
-        ".#####.....#####.",
-        ".#####.....#####.",
-        ".#####.....#####.",
-        ".#####.....#####.",
-        "..####.....####..",
-        "...##.......##...",
-        ".................",
-        ".................",
-    }},
-    {APP_ID_NETEASE, {  // beamed notes
-        ".................",
-        ".................",
-        ".....###########.",
-        ".....###########.",
-        ".....#.........#.",
-        ".....#.........#.",
-        ".....#.........#.",
-        ".....#.........#.",
-        ".....#.........#.",
-        ".....#.........#.",
-        ".....#.........#.",
-        "..####......####.",
-        ".#...#.....#...#.",
-        ".#...#.....#...#.",
-        "..###.......###..",
-        ".................",
-        ".................",
-    }},
-    {APP_ID_VOICE, {  // microphone
-        ".................",
-        ".................",
-        "......#####......",
-        ".....#.....#.....",
-        ".....#.....#.....",
-        ".....#.....#.....",
-        ".....#.....#.....",
-        "..#..#.....#..#..",
-        "..#..#.....#..#..",
-        "..#...#####...#..",
-        "...#.........#...",
-        "....#########....",
-        "........#........",
-        "........#........",
-        ".....#######.....",
-        ".................",
-        ".................",
-    }},
-    {APP_ID_MUSE, {  // chat bubble with sparkle
-        ".................",
-        "..............#..",
-        ".............###.",
-        "..............#..",
-        ".###########.....",
-        "#...........#....",
-        "#...........#....",
-        "#...........#....",
-        "#..#..#..#..#....",
-        "#...........#....",
-        "#...........#....",
-        "#...........#....",
-        ".#.#########.....",
-        ".##..............",
-        ".#...............",
-        ".................",
-        ".................",
-    }},
-    {APP_ID_POMODORO, {  // tomato clock
-        "........#........",
-        "......##.##......",
-        "......#####......",
-        "....##.....##....",
-        "...#.........#...",
-        "..#.....#.....#..",
-        "..#.....#.....#..",
-        ".#......#......#.",
-        ".#......#......#.",
-        ".#......####...#.",
-        ".#.............#.",
-        ".#.............#.",
-        "..#...........#..",
-        "..#...........#..",
-        "...#.........#...",
-        "....##.....##....",
-        "......#####......",
-    }},
-    {APP_ID_STOPWATCH, {  // stopwatch
-        ".......###.......",
-        "........#.....#..",
-        "......#####..#...",
-        "....##.....##....",
-        "...#.........#...",
-        "..#...........#..",
-        "..#........#..#..",
-        ".#........#....#.",
-        ".#.......#.....#.",
-        ".#......#......#.",
-        ".#.............#.",
-        ".#.............#.",
-        "..#...........#..",
-        "..#...........#..",
-        "...#.........#...",
-        "....##.....##....",
-        "......#####......",
-    }},
-    {APP_ID_REMINDERS, {  // bell
-        ".................",
-        ".................",
-        "........#........",
-        "......#####......",
-        ".....#.....#.....",
-        "....#.......#....",
-        "....#.......#....",
-        "....#.......#....",
-        "....#.......#....",
-        "...#.........#...",
-        "...#.........#...",
-        "..#...........#..",
-        ".###############.",
-        ".................",
-        ".......###.......",
-        ".................",
-        ".................",
-    }},
-    {APP_ID_LISTS, {  // list page
-        ".................",
-        ".................",
-        "..#############..",
-        "..#...........#..",
-        "..#...........#..",
-        "..#..#..#####.#..",
-        "..#...........#..",
-        "..#...........#..",
-        "..#..#..#####.#..",
-        "..#...........#..",
-        "..#...........#..",
-        "..#..#..###...#..",
-        "..#...........#..",
-        "..#...........#..",
-        "..#############..",
-        ".................",
-        ".................",
-    }},
-    {APP_ID_TETRIS, {  // T tetromino
-        ".................",
-        ".................",
-        ".................",
-        "################.",
-        "#....#....#....#.",
-        "#....#....#....#.",
-        "#....#....#....#.",
-        "#....#....#....#.",
-        "################.",
-        ".....#....#......",
-        ".....#....#......",
-        ".....#....#......",
-        ".....#....#......",
-        ".....######......",
-        ".................",
-        ".................",
-        ".................",
-    }},
-    {APP_ID_GAME, {  // paw print
-        ".................",
-        ".................",
-        "....###...###....",
-        "...#...#.#...#...",
-        "...#...#.#...#...",
-        "....###...###....",
-        ".###.........###.",
-        "#...#.......#...#",
-        "#...#..###..#...#",
-        ".###..#...#..###.",
-        ".....#.....#.....",
-        "....#.......#....",
-        "....#.......#....",
-        "....#.......#....",
-        ".....###.###.....",
-        ".................",
-        ".................",
-    }},
-    {APP_ID_SOUND_JUMP, {  // Claude character
-        ".................",
-        ".................",
-        "..#############..",
-        "..#...........#..",
-        "..#...........#..",
-        "..#..#.....#..#..",
-        "###..#.....#..###",
-        "#.#...........#.#",
-        "###...........###",
-        "..#...........#..",
-        "..#...........#..",
-        "..#############..",
-        "...#.#.....#.#...",
-        "...#.#.....#.#...",
-        ".................",
-        ".................",
-        ".................",
-    }},
-    {APP_ID_SETTINGS, {  // sliders
-        ".................",
-        ".................",
-        "....###..........",
-        "#####.###########",
-        "....###..........",
-        ".................",
-        ".................",
-        "..........###....",
-        "###########.#####",
-        "..........###....",
-        ".................",
-        ".................",
-        "..###............",
-        "###.#############",
-        "..###............",
-        ".................",
-        ".................",
-    }},
-};
+// ============================================================================
+// [YN056 v12] 彩色圆润矢量图标
+// 借鉴 AI Passport 1944 演示图:扁平卡通、多色、深色描边。全部用 LVGL 绘图
+// API 画在 88x88 图标对象内,不加载图片、不增加 flash。中心 (44,44)。
+// ============================================================================
+namespace iconart {
+constexpr uint32_t INK   = 0x17324F;  // 深海军蓝描边
+constexpr uint32_t WHITE = 0xFFFFFF;
+constexpr uint32_t BLUE  = 0x2F6FD0;
+constexpr uint32_t LBLUE = 0x8FC0F0;
+constexpr uint32_t CYAN  = 0x17A2A8;
+constexpr uint32_t GREEN = 0x1FA871;
+constexpr uint32_t ORANGE= 0xF0952A;
+constexpr uint32_t RED   = 0xE0524E;
+constexpr uint32_t PURPLE= 0x8C5AD6;
+constexpr uint32_t PINK  = 0xF07BA8;
+constexpr uint32_t YELLOW= 0xF5C542;
+constexpr uint32_t CREAM = 0xFFF3D6;
 
-// New plugins without bespoke art still get a readable card instead of a blank icon.
-constexpr IconGlyph kFallbackGlyph = {APP_ID_COUNT, {
-    ".................",
-    ".................",
-    "....#########....",
-    "....#.......#....",
-    "....#.......#....",
-    "....#.......#....",
-    "....#.......#....",
-    "....#.......#....",
-    "....#.......#....",
-    "....#.......#....",
-    "....#.......#....",
-    "....#.......#....",
-    "....#.......#....",
-    "....#########....",
-    ".................",
-    ".................",
-    ".................",
-}};
-
-// The icon is drawn into its existing object; no per-part heap allocations.
-void draw_app_icon_event(lv_event_t *event) {
-    const IconGlyph *glyph = &kFallbackGlyph;
-    for (const IconGlyph &g : kIconGlyphs)
-        if (g.id == s_icon_id) glyph = &g;
-    pixel_scene::Ink ink(event);
-    for (int y = 0; y < kGlyphCells; ++y) {
-        const char *row = glyph->rows[y];
-        for (int x = 0; x < kGlyphCells;) {
-            if (row[x] != '#') { ++x; continue; }
-            const int start = x;
-            while (x < kGlyphCells && row[x] == '#') ++x;
-            ink.box(kGlyphOrigin + start * kGlyphCell, kGlyphOrigin + y * kGlyphCell,
-                    (x - start) * kGlyphCell, kGlyphCell, s_icon_color);
+// 机器人脸(小智):圆角方头 + 天线 + 两只眼 + 腮红
+void robot(pixel_scene::Ink &k) {
+    k.line(44, 20, 44, 28, INK, 3); k.circle(44, 18, 4, RED, INK, 2);
+    k.rbox(20, 28, 48, 40, WHITE, 12, INK, 3);
+    k.circle(33, 44, 6, BLUE); k.circle(55, 44, 6, BLUE);
+    k.circle(31, 42, 2, WHITE); k.circle(53, 42, 2, WHITE);
+    k.circle(26, 54, 4, PINK); k.circle(62, 54, 4, PINK);
+    k.line(38, 58, 50, 58, INK, 2);
+}
+// 收音机:机身 + 喇叭圆 + 调谐窗 + 天线
+void radio(pixel_scene::Ink &k) {
+    k.line(58, 30, 72, 14, INK, 3);
+    k.rbox(14, 30, 60, 40, CYAN, 6, INK, 3);
+    k.circle(33, 50, 11, WHITE, INK, 2); k.circle(33, 50, 4, INK);
+    k.rbox(50, 38, 18, 12, YELLOW, 2, INK, 2);
+    k.line(53, 44, 65, 44, RED, 2);
+    k.circle(58, 60, 4, RED, INK, 2);
+}
+// 播客:话筒 + 声波
+void podcast(pixel_scene::Ink &k) {
+    k.rbox(36, 24, 16, 30, PURPLE, 8, INK, 2);
+    k.line(30, 46, 58, 46, INK, 2); k.line(44, 54, 44, 64, INK, 3);
+    k.line(34, 66, 54, 66, INK, 3);
+    k.box(24, 34, 4, 12, LBLUE); k.box(18, 38, 4, 4, LBLUE);
+    k.box(60, 34, 4, 12, LBLUE); k.box(66, 38, 4, 4, LBLUE);
+}
+// 麦克风(AI语音)
+void mic(pixel_scene::Ink &k) {
+    k.rbox(36, 20, 16, 30, BLUE, 8, INK, 2);
+    k.line(28, 42, 28, 48, INK, 3); k.line(60, 42, 60, 48, INK, 3);
+    k.line(28, 48, 60, 48, INK, 3);
+    k.line(44, 48, 44, 62, INK, 3); k.line(34, 64, 54, 64, INK, 3);
+}
+// WiFi
+void wifi(pixel_scene::Ink &k) {
+    k.circle(44, 58, 5, BLUE, INK, 2);
+    for (int r = 14; r <= 30; r += 8) {
+        for (int a = 210; a <= 330; a += 15) {
+            int x = 44 + (r * a) / 40, y = 58 - ((r * (a - 210)) / 24);
+            if (a % 30 == 0) k.circle(x, y, 2, BLUE);
         }
+    }
+    k.line(30, 50, 36, 44, BLUE, 3); k.line(58, 50, 52, 44, BLUE, 3);
+}
+// 设置齿轮(简化:圆 + 中心)
+void settings(pixel_scene::Ink &k) {
+    k.circle(44, 44, 24, INK);
+    k.circle(44, 44, 16, WHITE);
+    k.circle(44, 44, 8, INK);
+    for (int a = 0; a < 360; a += 45) {
+        int x = 44 + (26 * a) / 40, y = 44 - ((26 * (a % 90)) / 30);
+        k.circle(x, y, 3, INK);
+    }
+}
+// 首页/房子
+void home(pixel_scene::Ink &k) {
+    k.line(20, 44, 44, 22, INK, 4); k.line(44, 22, 68, 44, INK, 4);
+    k.rbox(26, 42, 36, 28, ORANGE, 3, INK, 3);
+    k.rbox(39, 54, 10, 16, WHITE, 1, INK, 2);
+}
+// 俄罗斯方块:T 方块
+void tetris(pixel_scene::Ink &k) {
+    k.rbox(18, 30, 52, 14, PURPLE, 2, INK, 2);
+    k.rbox(34, 44, 20, 28, CYAN, 2, INK, 2);
+}
+// 游戏手柄
+void game(pixel_scene::Ink &k) {
+    k.rbox(18, 34, 52, 28, GREEN, 12, INK, 3);
+    k.circle(32, 48, 7, WHITE, INK, 2); k.circle(56, 48, 7, RED, INK, 2);
+    k.line(28, 48, 36, 48, INK, 2); k.line(32, 44, 32, 52, INK, 2);
+}
+// 秒表
+void stopwatch(pixel_scene::Ink &k) {
+    k.circle(44, 50, 22, WHITE, INK, 3);
+    k.circle(44, 50, 15, CREAM);
+    k.line(44, 50, 44, 36, RED, 3); k.line(44, 50, 54, 56, BLUE, 2);
+    k.rbox(38, 20, 12, 8, INK, 2); k.line(62, 32, 68, 26, INK, 3);
+}
+// 发声跳跳(跳跃小人)
+void jump(pixel_scene::Ink &k) {
+    k.circle(44, 28, 8, ORANGE, INK, 2);
+    k.line(44, 36, 44, 54, BLUE, 4);
+    k.line(44, 54, 32, 66, BLUE, 4); k.line(44, 54, 56, 66, BLUE, 4);
+    k.line(44, 42, 30, 38, BLUE, 3); k.line(44, 42, 58, 38, BLUE, 3);
+}
+// Muse(聊天气泡 + 星)
+void muse(pixel_scene::Ink &k) {
+    k.rbox(16, 28, 52, 32, PURPLE, 10, INK, 2);
+    k.line(28, 60, 24, 70, PURPLE, 4);
+    k.circle(30, 44, 3, WHITE); k.circle(44, 44, 3, WHITE); k.circle(58, 44, 3, WHITE);
+    k.line(70, 18, 70, 30, YELLOW, 3); k.line(64, 24, 76, 24, YELLOW, 3);
+}
+// 番茄钟
+void pomodoro(pixel_scene::Ink &k) {
+    k.circle(44, 50, 22, RED, INK, 3);
+    k.rbox(38, 22, 12, 8, GREEN, 3, INK, 2);
+    k.line(40, 24, 36, 18, GREEN, 3); k.line(48, 24, 52, 18, GREEN, 3);
+    k.line(44, 50, 44, 38, WHITE, 3); k.line(44, 50, 54, 54, WHITE, 2);
+}
+// 网易云音乐:音符唱片
+void netease(pixel_scene::Ink &k) {
+    k.circle(44, 44, 24, RED, INK, 2);
+    k.circle(44, 44, 10, WHITE); k.circle(44, 44, 4, RED);
+    k.line(58, 26, 58, 50, WHITE, 3); k.circle(54, 52, 6, WHITE, INK, 1);
+}
+// QQ音乐:耳机
+void qqmusic(pixel_scene::Ink &k) {
+    k.line(24, 50, 24, 42, INK, 4); k.line(64, 50, 64, 42, INK, 4);
+    k.line(24, 42, 64, 42, INK, 4);
+    k.rbox(18, 48, 14, 20, BLUE, 5, INK, 2); k.rbox(56, 48, 14, 20, BLUE, 5, INK, 2);
+}
+// 提醒铃铛
+void reminders(pixel_scene::Ink &k) {
+    k.circle(44, 46, 18, YELLOW, INK, 3);
+    k.line(30, 60, 58, 60, INK, 3);
+    k.circle(44, 24, 4, YELLOW, INK, 2);
+    k.circle(44, 66, 4, RED, INK, 2);
+}
+// 清单
+void lists(pixel_scene::Ink &k) {
+    k.rbox(24, 16, 40, 56, WHITE, 4, INK, 3);
+    for (int y = 32; y <= 60; y += 14) {
+        k.rbox(30, y, 6, 6, GREEN, 1); k.line(42, y + 3, 56, y + 3, LBLUE, 3);
+    }
+}
+// 有声书:打开的书
+void audiobook(pixel_scene::Ink &k) {
+    k.rbox(14, 30, 30, 36, LBLUE, 3, INK, 2);
+    k.rbox(44, 30, 30, 36, LBLUE, 3, INK, 2);
+    k.line(44, 32, 44, 64, INK, 3);
+    for (int y = 40; y <= 56; y += 8) { k.line(20, y, 38, y, WHITE, 2); k.line(50, y, 68, y, WHITE, 2); }
+}
+}  // namespace iconart
+
+// 彩色矢量图标派发:按 app id 画不同的圆润卡通图标。
+void draw_app_icon_event(lv_event_t *event) {
+    pixel_scene::Ink k(event);
+    using namespace iconart;
+    switch (s_icon_id) {
+        case APP_ID_XIAOZHI:  robot(k); break;
+        case APP_ID_RADIO:    radio(k); break;
+        case APP_ID_PODCAST:  podcast(k); break;
+        case APP_ID_VOICE:    mic(k); break;
+        case APP_ID_WIFI:     wifi(k); break;
+        case APP_ID_SETTINGS: settings(k); break;
+        case APP_ID_HOME:     home(k); break;
+        case APP_ID_TETRIS:   tetris(k); break;
+        case APP_ID_GAME:     game(k); break;
+        case APP_ID_STOPWATCH:stopwatch(k); break;
+        case APP_ID_SOUND_JUMP:jump(k); break;
+        case APP_ID_MUSE:     muse(k); break;
+        case APP_ID_POMODORO: pomodoro(k); break;
+        case APP_ID_NETEASE:  netease(k); break;
+        case APP_ID_QQ_MUSIC: qqmusic(k); break;
+        case APP_ID_REMINDERS:reminders(k); break;
+        case APP_ID_LISTS:    lists(k); break;
+        case APP_ID_AUDIOBOOK:audiobook(k); break;
+        default:              robot(k); break;
     }
 }
 
@@ -533,7 +360,7 @@ void card_nudge(int offset, uint32_t duration) {
     lv_anim_init(&b);
     lv_anim_set_var(&b, s_icon);
     lv_anim_set_exec_cb(&b, icon_y_anim);
-    lv_anim_set_values(&b, 18 + offset, 18);
+    lv_anim_set_values(&b, 4 + offset, 4);
     lv_anim_set_duration(&b, duration);
     lv_anim_set_path_cb(&b, lv_anim_path_ease_out);
     lv_anim_start(&b);
@@ -575,8 +402,10 @@ void launcher_ui_init(void) {
     ui_pixel_status_text_align(s_clock, 92, 56, LV_TEXT_ALIGN_CENTER);
     s_previous = ui_pixel_label(s_screen, "", &buddy_font_16, UI_TEXT_DIM);
     s_next = ui_pixel_label(s_screen, "", &buddy_font_16, UI_TEXT_DIM);
-    lv_obj_set_pos(s_previous, 12, 50); lv_obj_set_size(s_previous, 216, 22);
-    lv_obj_set_pos(s_next, 12, 242); lv_obj_set_size(s_next, 216, 22);
+    // [YN056 v12] 240 方屏:卡片压缩到 y76..190,邻居项分别放 y48 / y194,
+    // 全部落在屏内。原 next=y242 溢出屏幕,导致"下一项"几乎看不见。
+    lv_obj_set_pos(s_previous, 12, 46); lv_obj_set_size(s_previous, 216, 22);
+    lv_obj_set_pos(s_next, 12, 193); lv_obj_set_size(s_next, 216, 22);
     for (lv_obj_t *peek : {s_previous, s_next}) {
         lv_obj_set_style_text_align(peek, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_opa(peek, LV_OPA_80, 0);
@@ -584,7 +413,7 @@ void launcher_ui_init(void) {
     }
     lv_obj_add_event_cb(s_previous, draw_neighbour_chevron, LV_EVENT_DRAW_MAIN_END, s_previous);
     lv_obj_add_event_cb(s_next, draw_neighbour_chevron, LV_EVENT_DRAW_MAIN_END, nullptr);
-    s_card = block(s_screen, 12, 84, 216, 146, kCardBg);
+    s_card = block(s_screen, 12, 70, 216, 120, kCardBg);
     if (ui_theme_is_studio()) lv_obj_set_style_bg_opa(s_card, LV_OPA_TRANSP, 0);
     lv_obj_add_event_cb(s_card, draw_catalogue_stage, LV_EVENT_DRAW_MAIN, nullptr);
     s_page_number = ui_pixel_label(s_card, "", &lv_font_montserrat_14, UI_TEXT_DIM);
@@ -594,7 +423,7 @@ void launcher_ui_init(void) {
     s_icon = lv_obj_create(s_card);
     lv_obj_remove_style_all(s_icon);
     lv_obj_set_size(s_icon, kIconSize, kIconSize);
-    lv_obj_set_pos(s_icon, 64, 18);
+    lv_obj_set_pos(s_icon, 64, 4);
     lv_obj_remove_flag(s_icon, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(s_icon, draw_icon_accents, LV_EVENT_DRAW_MAIN, nullptr);
     lv_obj_add_event_cb(s_icon, draw_app_icon_event, LV_EVENT_DRAW_MAIN, nullptr);
@@ -607,7 +436,7 @@ void launcher_ui_init(void) {
     // 遮挡主菜单内容。改为状态栏(y0..24)下方 y27 的空白行单行精简显示,
     // 不再占用卡片区域。
     lv_obj_t *keys_hint = ui_pixel_label(s_screen,
-        PASSPORT_TR("上下选择 · 确定打开 · 长按返回", "上下選擇 · 確定開啟 · 長按返回"),
+        PASSPORT_TR("上下选择 · 确定打开", "上下選擇 · 確定開啟"),
         &buddy_font_16, UI_TEXT_DIM);
     lv_obj_set_pos(keys_hint, 12, 27);
     lv_obj_set_size(keys_hint, 216, 20);

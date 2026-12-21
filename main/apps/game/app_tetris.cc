@@ -398,10 +398,14 @@ void build_ui() {
     s_val_best=mk_label(s_screen,"",&lv_font_montserrat_14,UI_TEXT_DIM,LV_TEXT_ALIGN_LEFT);
     lv_obj_add_flag(s_val_level,LV_OBJ_FLAG_HIDDEN);lv_obj_add_flag(s_val_best,LV_OBJ_FLAG_HIDDEN);
     s_hint_lbl=ui_pixel_footer(s_screen,PASSPORT_TR("确定开始", "確定開始"),PASSPORT_TR("长按：下键直落 / 确定返回", "長按：下鍵直落 / 確定返回"),&buddy_font_16);
-    s_controls=mk_label(s_screen,PASSPORT_TR("上左 · 下右\n确定旋转", "上左 · 下右\n確定旋轉"),&buddy_font_16,UI_TEXT,LV_TEXT_ALIGN_CENTER);
-    lv_obj_set_width(s_controls,s_field_w-8);lv_obj_set_pos(s_controls,16,115);
-    lv_obj_set_style_bg_color(s_controls,lv_color_hex(UI_BG),0);lv_obj_set_style_bg_opa(s_controls,LV_OPA_COVER,0);
-    lv_obj_set_style_pad_ver(s_controls,10,0);lv_obj_set_style_text_line_space(s_controls,6,0);
+    // [YN056 v12] 开始前提示改为卡片式:圆角白底卡片居中,文字清晰不再像裸字压棋盘。
+    s_controls=mk_label(s_screen,PASSPORT_TR("上/左 移动\n下 直落 · 确定 旋转", "上/左 移動\n下 直落 · 確定 旋轉"),&buddy_font_16,UI_TEXT,LV_TEXT_ALIGN_CENTER);
+    lv_obj_set_width(s_controls,s_field_w-10);lv_obj_set_pos(s_controls,17,96);
+    lv_obj_set_style_bg_color(s_controls,lv_color_hex(UI_SURFACE),0);lv_obj_set_style_bg_opa(s_controls,LV_OPA_COVER,0);
+    lv_obj_set_style_radius(s_controls,8,0);
+    lv_obj_set_style_border_width(s_controls,1,0);lv_obj_set_style_border_color(s_controls,lv_color_hex(UI_BORDER),0);
+    lv_obj_set_style_pad_ver(s_controls,12,0);lv_obj_set_style_pad_hor(s_controls,6,0);
+    lv_obj_set_style_text_line_space(s_controls,8,0);
 
     s_dead_panel = block(s_screen, 24, 344, 192, 112, UI_PAPER);
     lv_obj_set_style_border_width(s_dead_panel, 1, 0);

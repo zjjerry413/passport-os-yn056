@@ -9,10 +9,14 @@ static ui_theme_t s_ui_theme = UI_THEME_CLASSIC;
 
 /* Palettes share fonts, images and layout; colour data adds no live UI tree. */
 static const uint32_t s_palettes[UI_THEME_COUNT][UI_COLOR_COUNT] = {
+    // [YN056 v12] 雾白蓝浅色主题:借鉴 AI Passport 1944 演示图的配色。
+    // 浅蓝白底 + 深海军蓝字 + 多彩强调(蓝/紫/青/橙/红/绿),全彩屏不再像黑白屏。
+    // 角色顺序: BG,SURFACE,SURFACE_ALT,BORDER,TEXT,TEXT_DIM,ACCENT,DANGER,
+    //           ON_ACCENT,SUCCESS,WARNING,SECONDARY,TERTIARY
     [UI_THEME_CLASSIC] = {
-        0x03120B, 0x091E14, 0x122E20, 0x37694B, 0xA8EDBB,
-        0x80AF90, 0x8CF5A6, 0xFF9585, 0x03120B, 0x8CF5A6, 0xF2CA6D,
-        0x8CF5A6, 0x8CF5A6,
+        0xEAF1F8, 0xFFFFFF, 0xDFEBF6, 0xB9CCE0, 0x17324F,
+        0x5C7794, 0x2F6FD0, 0xE0524E, 0xFFFFFF, 0x1FA871, 0xE8942A,
+        0x17A2A8, 0x8C5AD6,
     },
     [UI_THEME_TRAVEL] = {
         0x181B1C, 0x202526, 0x303738, 0x59605D, 0xEEE7D6,
@@ -52,8 +56,14 @@ bool ui_theme_is_classic(void) { return s_ui_theme == UI_THEME_CLASSIC; }
 bool ui_theme_is_studio(void) { return s_ui_theme == UI_THEME_STUDIO; }
 bool ui_theme_is_multicolor(void)
 {
-    return s_ui_theme == UI_THEME_PLAYFUL || s_ui_theme == UI_THEME_NEON ||
-           s_ui_theme == UI_THEME_STUDIO;
+    // v12: 雾白蓝(CLASSIC)也是多彩主题,图标/图标文字按 app 分色。
+    return s_ui_theme == UI_THEME_CLASSIC || s_ui_theme == UI_THEME_PLAYFUL ||
+           s_ui_theme == UI_THEME_NEON || s_ui_theme == UI_THEME_STUDIO;
+}
+bool ui_theme_is_light(void)
+{
+    // 浅底主题:前景用深墨色(UI_TEXT),而非白色(ON_ACCENT)。
+    return s_ui_theme == UI_THEME_CLASSIC || s_ui_theme == UI_THEME_PLAYFUL;
 }
 uint32_t ui_theme_color(ui_color_role_t role)
 {

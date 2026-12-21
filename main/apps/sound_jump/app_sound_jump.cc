@@ -199,20 +199,20 @@ void start(){
  battery=ui_pixel_battery_create(top,UI_STATUS_BATTERY_X,6,UI_TEXT,&lv_font_montserrat_14);
  ui_pixel_battery_set(&battery,bsp_battery_soc());battery_ms=(uint32_t)(esp_timer_get_time()/1000);
  hint=text(screen,"",12,34,216,22,&buddy_font_16,UI_TEXT);
- arena=lv_obj_create(screen);lv_obj_remove_style_all(arena);lv_obj_set_pos(arena,0,59);lv_obj_set_size(arena,240,189);
+ arena=lv_obj_create(screen);lv_obj_remove_style_all(arena);lv_obj_set_pos(arena,0,59);lv_obj_set_size(arena,240,150);
  lv_obj_set_style_bg_color(arena,lv_color_hex(sky),0);lv_obj_set_style_bg_opa(arena,LV_OPA_COVER,0);
  lv_obj_add_event_cb(arena,draw,LV_EVENT_DRAW_MAIN,nullptr);
  stats=text(screen,"",169,36,59,18,&lv_font_montserrat_14,UI_TEXT_DIM);
  lv_obj_set_width(hint,152);
- track=ui_pixel_panel_create(screen,16,259,208,6,UI_BORDER);lv_obj_set_style_border_width(track,0,0);
- meter=ui_pixel_panel_create(screen,16,259,2,6,gold);lv_obj_set_style_border_width(meter,0,0);
+ track=ui_pixel_panel_create(screen,16,210,208,6,UI_BORDER);lv_obj_set_style_border_width(track,0,0);
+ meter=ui_pixel_panel_create(screen,16,210,2,6,gold);lv_obj_set_style_border_width(meter,0,0);
  ready_rule=text(screen,PASSPORT_TR("长声跳远，短声跳近", "長聲跳遠，短聲跳近"),12,91,216,22,&buddy_font_16,
                  ui_theme_get()==UI_THEME_PLAYFUL?gold:UI_TEXT);
  lv_obj_set_style_text_align(ready_rule,LV_TEXT_ALIGN_CENTER,0);
- auto *rule=ui_pixel_panel_create(screen,12,272,216,1,UI_BORDER);lv_obj_set_style_border_width(rule,0,0);
- footer=text(screen,"",12,276,216,20,&buddy_font_16,UI_TEXT);
+ auto *rule=ui_pixel_panel_create(screen,12,200,216,1,UI_BORDER);lv_obj_set_style_border_width(rule,0,0);
+ footer=text(screen,"",12,202,216,18,&buddy_font_16,UI_TEXT);
  lv_obj_set_style_text_align(footer,LV_TEXT_ALIGN_CENTER,0);
- navigation=text(screen,"",12,298,216,20,&buddy_font_16,UI_TEXT_DIM);
+ navigation=text(screen,"",12,220,216,18,&buddy_font_16,UI_TEXT_DIM);
  lv_obj_set_style_text_align(navigation,LV_TEXT_ALIGN_CENTER,0);
  panel=ui_pixel_panel_create(screen,8,68,224,116,UI_SURFACE);lv_obj_set_style_border_width(panel,1,0);lv_obj_set_style_border_color(panel,lv_color_hex(UI_BORDER),0);lv_obj_set_style_pad_all(panel,0,0);
  panel_title=text(panel,"",10,10,202,26,&ui_font_20,UI_ACCENT);

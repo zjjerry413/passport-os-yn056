@@ -534,7 +534,7 @@ void ui_create(const Lyrics *lyrics, bool qq) {
     s_login_hint = text(s_login_group, 12, 182, 216, 20, UI_TEXT, LV_TEXT_ALIGN_CENTER);
     lv_label_set_text(s_login_hint, qq ? PASSPORT_TR("用微信扫码登录 QQ 音乐", "用微信掃碼登入 QQ 音樂") : PASSPORT_TR("用网易云音乐 App 扫码登录", "用網易雲音樂 App 掃碼登入"));
     s_login_status = text(s_login_group, 12, 206, 216, 20, UI_ACCENT, LV_TEXT_ALIGN_CENTER);
-    lv_obj_t *privacy = text(s_login_group, 12, 236, 216, 20, UI_TEXT_DIM, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t *privacy = text(s_login_group, 12, 210, 216, 20, UI_TEXT_DIM, LV_TEXT_ALIGN_CENTER);
     lv_label_set_text(privacy, qq ? PASSPORT_TR("登录信息保存在本机", "登入資訊儲存在本機") : PASSPORT_TR("登录信息只保存在本机", "登入資訊僅儲存在本機"));
 
     s_player_group = group(s_screen);
@@ -548,16 +548,16 @@ void ui_create(const Lyrics *lyrics, bool qq) {
     lv_obj_set_height(s_lyric[1], LV_SIZE_CONTENT);
     lv_obj_set_style_max_height(s_lyric[1], 40, 0);
     lv_obj_align(s_lyric[1], LV_ALIGN_CENTER, 0, -3);
-    s_lyric[2] = text(s_player_group, 12, 176, 216, 20, UI_TEXT_DIM, LV_TEXT_ALIGN_CENTER);
-    s_note = text(s_player_group, 12, 176, 216, 20, UI_WARNING, LV_TEXT_ALIGN_CENTER);
-    s_meter = box(s_player_group, 12, 204, 216, 22, UI_BG);
+    s_lyric[2] = text(s_player_group, 12, 164, 216, 18, UI_TEXT_DIM, LV_TEXT_ALIGN_CENTER);
+    s_note = text(s_player_group, 12, 164, 216, 18, UI_WARNING, LV_TEXT_ALIGN_CENTER);
+    s_meter = box(s_player_group, 12, 184, 216, 16, UI_BG);
     std::memset(s_meter_value, 0, sizeof(s_meter_value));
     lv_obj_add_event_cb(s_meter, draw_meter, LV_EVENT_DRAW_MAIN, nullptr);
-    box(s_player_group, 12, 238, 216, 3, UI_BORDER);
-    s_bar_fill = box(s_player_group, 12, 238, 1, 3, UI_ACCENT);
-    s_time = text(s_player_group, 12, 248, 130, 20, UI_TEXT_DIM, LV_TEXT_ALIGN_LEFT);
+    box(s_player_group, 12, 202, 216, 3, UI_BORDER);
+    s_bar_fill = box(s_player_group, 12, 202, 1, 3, UI_ACCENT);
+    s_time = text(s_player_group, 12, 206, 130, 16, UI_TEXT_DIM, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_style_text_font(s_time, &lv_font_montserrat_14, 0);
-    s_state = text(s_player_group, 142, 246, 86, 20, UI_TEXT, LV_TEXT_ALIGN_RIGHT);
+    s_state = text(s_player_group, 142, 206, 86, 16, UI_TEXT, LV_TEXT_ALIGN_RIGHT);
     std::memset(s_text_hash, 0, sizeof(s_text_hash));
 
     s_seen_revision = UINT32_MAX;

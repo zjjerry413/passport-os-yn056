@@ -142,13 +142,15 @@ void set_badge_color(uint32_t color) {
 void show_companion(bool visible) {
     if (!s_companion) return;
     if (visible) {
+        // [YN056 v12] 240 方屏:吉祥物 y70..182,提示文字贴其下 y186,
+        // footer 在 y218。原 y212 会让文字溢出屏幕底部并与 footer 重叠。
         lv_obj_remove_flag(s_companion, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_pos(s_msg_container, 12, 212);
+        lv_obj_set_pos(s_msg_container, 12, 186);
         lv_obj_set_height(s_msg_container, text_height_for_lines(2));
     } else {
         lv_obj_add_flag(s_companion, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_pos(s_msg_container, 12, 76);
-        lv_obj_set_height(s_msg_container, text_height_for_lines(8));
+        lv_obj_set_height(s_msg_container, text_height_for_lines(7));
     }
 }
 
@@ -316,11 +318,11 @@ void ui_init() {
     lv_obj_set_style_text_color(s_ai_text_label, lv_color_hex(kTextMain), 0);
     lv_label_set_long_mode(s_ai_text_label, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_align(s_ai_text_label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_text(s_ai_text_label, PASSPORT_TR("确定开始说话\n再按确定结束", "確定開始說話\n再按確定結束"));
+    lv_label_set_text(s_ai_text_label, PASSPORT_TR("确定开始说话", "確定開始說話"));
 
     s_companion = lv_obj_create(s_screen);
     lv_obj_remove_style_all(s_companion);
-    lv_obj_set_pos(s_companion, (240 - face::kBigW) / 2, 88);
+    lv_obj_set_pos(s_companion, (240 - face::kBigW) / 2, 70);
     lv_obj_set_size(s_companion, face::kBigW, face::kBigH);
     lv_obj_remove_flag(s_companion, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(s_companion, draw_companion, LV_EVENT_DRAW_MAIN, nullptr);

@@ -121,7 +121,7 @@ void start() {
     lv_obj_set_style_text_align(s_empty, LV_TEXT_ALIGN_CENTER, 0);
     s_lap_caption = label("最近三段", &buddy_font_16, UI_TEXT_DIM, 12, 156, 216, 22);
     for (int i = 0; i < STOPWATCH_LAPS; ++i)
-        s_laps[i] = label("", &lv_font_montserrat_14, UI_TEXT, 12, 186 + 24 * i, 216, 20);
+        s_laps[i] = label("", &lv_font_montserrat_14, UI_TEXT, 12, 182 + 15 * i, 216, 14);
     s_primary = ui_pixel_footer(s_screen, "", PASSPORT_TR("长按确定返回", "長按確定返回"), &buddy_font_16);
     s_time_font = &ui_digits_32;
     s_battery_updated_us = 0;

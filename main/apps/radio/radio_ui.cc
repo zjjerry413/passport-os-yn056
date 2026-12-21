@@ -795,7 +795,7 @@ void build_settings(RadioSettingsPage page, std::size_t selected, uint8_t volume
         lv_obj_set_style_radius(s_volume_bar, 0, LV_PART_INDICATOR);
         make_taskbar(s_screen);
         lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("上下调节  确定返回", "上下調整  確定返回"),
-                                    12, 291, 216, UI_TEXT);
+                                    12, 216, 216, UI_TEXT);
         set_centered(hint);
         apply_volume();
         return;
@@ -889,7 +889,7 @@ void build_settings(RadioSettingsPage page, std::size_t selected, uint8_t volume
     }
     apply_settings_selection();
     make_taskbar(s_screen);
-    lv_obj_t *hint = make_label(s_screen, hint_text, 12, 291, 216, UI_TEXT);
+    lv_obj_t *hint = make_label(s_screen, hint_text, 12, 216, 216, UI_TEXT);
     set_centered(hint);
 }
 
@@ -927,7 +927,7 @@ void build_saved_wifi(const char *const *ssids, std::size_t count,
         set_centered(s_settings_labels[row]);
     }
     make_taskbar(s_screen);
-    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("长按确定返回", "長按確定返回"), 12, 291, 216, UI_TEXT);
+    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("长按确定返回", "長按確定返回"), 12, 216, 216, UI_TEXT);
     set_centered(hint);
 }
 
@@ -952,7 +952,7 @@ void build_wifi_action(const char *ssid, std::size_t selected) {
     }
     apply_settings_selection();
     make_taskbar(s_screen);
-    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("长按确定返回", "長按確定返回"), 12, 291, 216, UI_TEXT);
+    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("长按确定返回", "長按確定返回"), 12, 216, 216, UI_TEXT);
     set_centered(hint);
 }
 
@@ -990,7 +990,7 @@ void build_easter_egg(const char *message) {
                                   12, 146, 216, kText);
     set_centered(s_easter_message);
     make_taskbar(s_screen);
-    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("确定返回", "確定返回"), 12, 291, 216, UI_TEXT);
+    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("确定返回", "確定返回"), 12, 216, 216, UI_TEXT);
     set_centered(hint);
 }
 
@@ -1069,12 +1069,12 @@ void build_wifi_list(const WifiNetworkView *networks, std::size_t count,
     }
 
     make_taskbar(s_screen);
-    s_wifi_list_hint = make_label(s_screen, "", 12, 279, 216, UI_TEXT);
+    s_wifi_list_hint = make_label(s_screen, "", 12, 196, 216, UI_TEXT);
     set_centered(s_wifi_list_hint);
     char portal[96];
     if (setup_ap_ssid && setup_ap_ssid[0]) std::snprintf(portal, sizeof(portal), PASSPORT_TR("手机连 %s", "手機連 %s"), setup_ap_ssid);
     else std::snprintf(portal, sizeof(portal), PASSPORT_TR("长按下重新搜索", "長按下重新搜尋"));  // long OK returns
-    lv_obj_t *hint = make_label(s_screen, portal, 12, 300, 216, UI_MUTED,
+    lv_obj_t *hint = make_label(s_screen, portal, 12, 216, 216, UI_MUTED,
                                 &buddy_font_16);
     set_centered(hint);
     update_wifi_list(networks, count, selected, scanning, can_cancel);
@@ -1174,9 +1174,9 @@ void build_wifi_keyboard(const char *ssid, std::size_t password_length,
     }
 
     make_taskbar(s_screen);
-    s_wifi_keyboard_status = make_label(s_screen, "", 12, 279, 216, UI_TEXT);
+    s_wifi_keyboard_status = make_label(s_screen, "", 12, 196, 216, UI_TEXT);
     set_centered(s_wifi_keyboard_status);
-    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("上下移动 · 长按下返回", "上下移動 · 長按下返回"), 12, 300, 216, UI_MUTED);
+    lv_obj_t *hint = make_label(s_screen, PASSPORT_TR("上下移动 · 长按下返回", "上下移動 · 長按下返回"), 12, 216, 216, UI_MUTED);
     set_centered(hint);
     update_wifi_keyboard(ssid, password_length, page, selected, status);
 }

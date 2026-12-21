@@ -39,6 +39,7 @@ ui_theme_t ui_theme_get(void);
 bool ui_theme_is_classic(void);
 bool ui_theme_is_studio(void);
 bool ui_theme_is_multicolor(void);
+bool ui_theme_is_light(void);  // 浅底主题(雾白蓝/像素白):前景墨色而非白色
 uint32_t ui_theme_color(ui_color_role_t role);
 // Dark artwork scenes keep the same hues with foregrounds suited to a dark ground.
 uint32_t ui_theme_color_on_dark(ui_color_role_t role);
@@ -80,7 +81,7 @@ ui_portrait_style_t ui_portrait_style_get(size_t index);
 
 #define UI_SKY        UI_BG
 #define UI_SKY_DARK   (ui_theme_is_multicolor() ? UI_SECONDARY : UI_ACCENT)
-#define UI_INK        (ui_theme_get() == UI_THEME_PLAYFUL ? UI_TEXT : UI_ON_ACCENT)
+#define UI_INK        (ui_theme_is_light() ? UI_TEXT : UI_ON_ACCENT)
 #define UI_PAPER      UI_SURFACE
 #define UI_GRASS      UI_SUCCESS
 #define UI_GRASS_DARK UI_SUCCESS
