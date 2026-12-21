@@ -1417,9 +1417,21 @@ void home_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
         return;
     }
 
-    // 手机设置与首次开机共用同一个热点入口。
+    // 长按下载键 = 打开手机设置页。
+    // 已连上 Wi-Fi：直接在 STA 模式开启设置服务，底部显示设备 IP，
+    //  手机连同一网络后浏览器打开该地址即可配置自定义电台/播客等，无需配网。
+    // 未连 Wi-Fi：进配网页面开热点（首次开机/无网络场景）。
     if (btn == BSP_BTN_DOWN && event == BTN_EVT_LONG) {
-        app_registry_switch_to(APP_ID_WIFI);
+        auto &wifi = WifiManager::GetInstance();
+        if (wifi.IsConnected() && !wifi.IsConfigMode()) {
+            if (home_upload_start() == ESP_OK) {
+                ESP_LOGI("home", "STA settings page: %s", home_upload_url());
+            } else {
+                ESP_LOGW("home", "STA settings page failed");
+            }
+        } else {
+            app_registry_switch_to(APP_ID_WIFI);
+        }
         return;
     }
 

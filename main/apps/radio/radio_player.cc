@@ -61,7 +61,8 @@ StaticTask_t s_stream_tcb;
 StaticTask_t s_reader_tcb;
 constexpr std::size_t kLevelCount = 18;
 static_assert(kLevelCount == kEpisodeMeterBars);
-constexpr std::size_t kMaxStations = 10;
+// 电视伴音完整目录(CCTV1-17 + 第一财经 = 18 站)需要同时容纳所有站点。
+constexpr std::size_t kMaxStations = 18;
 // Consecutive silent failures tolerated before moving to the next station.
 constexpr uint8_t kMaxFailedAttempts = 3;
 // Two dead stations in a row is a network problem (hotspot without data,

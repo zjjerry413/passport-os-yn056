@@ -24,15 +24,25 @@ inline constexpr RadioStation kRadioPresets[] = {
 };
 
 // CCTV 电视伴音（纯音频 HLS）。这些地址来自 radio-browser.info 的“伴音”分类，
-// 均为仅含音频的 TS 分片，适合无视频解码的收音机。目录按 clickcount 排序，
-// 只保留实测稳定、覆盖主要频道的一组。
+// 均为仅含音频的 TS 分片（cctvN_audio/*.ts），适合无视频解码的收音机。
+// 逐频道实测 cctv1..cctv17 全部返回 200 且为纯音频分片，这里按频道号完整收录。
 inline constexpr RadioStation kTvAudioStations[] = {
     {"CCTV-1 综合", PASSPORT_TR("电视伴音 · 综合", "電視伴音 · 綜合"), "https://piccpndali.v.myalicdn.com/audio/cctv1_2.m3u8", 0},
     {"CCTV-2 财经", PASSPORT_TR("电视伴音 · 财经", "電視伴音 · 財經"), "https://piccpndali.v.myalicdn.com/audio/cctv2_2.m3u8", 0},
+    {"CCTV-3 综艺", PASSPORT_TR("电视伴音 · 综艺", "電視伴音 · 綜藝"), "https://piccpndali.v.myalicdn.com/audio/cctv3_2.m3u8", 0},
     {"CCTV-4 中文国际", PASSPORT_TR("电视伴音 · 国际", "電視伴音 · 國際"), "https://piccpndali.v.myalicdn.com/audio/cctv4_2.m3u8", 0},
     {"CCTV-5 体育", PASSPORT_TR("电视伴音 · 体育", "電視伴音 · 體育"), "https://piccpndali.v.myalicdn.com/audio/cctv5_2.m3u8", 0},
+    {"CCTV-6 电影", PASSPORT_TR("电视伴音 · 电影", "電視伴音 · 電影"), "https://piccpndali.v.myalicdn.com/audio/cctv6_2.m3u8", 0},
+    {"CCTV-7 国防军事", PASSPORT_TR("电视伴音 · 军事", "電視伴音 · 軍事"), "https://piccpndali.v.myalicdn.com/audio/cctv7_2.m3u8", 0},
+    {"CCTV-8 电视剧", PASSPORT_TR("电视伴音 · 电视剧", "電視伴音 · 電視劇"), "https://piccpndali.v.myalicdn.com/audio/cctv8_2.m3u8", 0},
     {"CCTV-9 纪录", PASSPORT_TR("电视伴音 · 纪录", "電視伴音 · 紀錄"), "https://piccpndali.v.myalicdn.com/audio/cctv9_2.m3u8", 0},
+    {"CCTV-10 科教", PASSPORT_TR("电视伴音 · 科教", "電視伴音 · 科教"), "https://piccpndali.v.myalicdn.com/audio/cctv10_2.m3u8", 0},
+    {"CCTV-11 戏曲", PASSPORT_TR("电视伴音 · 戏曲", "電視伴音 · 戲曲"), "https://piccpndali.v.myalicdn.com/audio/cctv11_2.m3u8", 0},
+    {"CCTV-12 社会与法", PASSPORT_TR("电视伴音 · 法治", "電視伴音 · 法治"), "https://piccpndali.v.myalicdn.com/audio/cctv12_2.m3u8", 0},
     {"CCTV-13 新闻", PASSPORT_TR("电视伴音 · 新闻", "電視伴音 · 新聞"), "https://piccpndali.v.myalicdn.com/audio/cctv13_2.m3u8", 0},
+    {"CCTV-14 少儿", PASSPORT_TR("电视伴音 · 少儿", "電視伴音 · 少兒"), "https://piccpndali.v.myalicdn.com/audio/cctv14_2.m3u8", 0},
     {"CCTV-15 音乐", PASSPORT_TR("电视伴音 · 音乐", "電視伴音 · 音樂"), "https://piccpndali.v.myalicdn.com/audio/cctv15_2.m3u8", 0},
+    {"CCTV-16 奥林匹克", PASSPORT_TR("电视伴音 · 体育", "電視伴音 · 體育"), "https://piccpndali.v.myalicdn.com/audio/cctv16_2.m3u8", 0},
+    {"CCTV-17 农业农村", PASSPORT_TR("电视伴音 · 农业", "電視伴音 · 農業"), "https://piccpndali.v.myalicdn.com/audio/cctv17_2.m3u8", 0},
     {"第一财经电视伴音", PASSPORT_TR("电视伴音 · 财经", "電視伴音 · 財經"), "http://a1live.livecdn.yicai.com/live/radio_tv.m3u8", 0},
 };

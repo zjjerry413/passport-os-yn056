@@ -109,7 +109,7 @@ std::size_t voice_station(const RadioStation *stations, std::size_t count, const
 void catalog_worker(void *arg) {
     (void)arg;
     ESP_LOGI(TAG, "Starting shared city station catalog search...");
-    constexpr std::size_t kDiscoveryCapacity = 8;
+    constexpr std::size_t kDiscoveryCapacity = 18;
     // Release the live decoder/TLS working set before directory HTTP/cJSON.
     radio_player_set_playing(false);
     // Not "paused": playback resumes by itself once the catalog is installed.

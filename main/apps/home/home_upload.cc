@@ -33,6 +33,10 @@ static const char *TAG = "home_upload";
 
 static httpd_handle_t s_server;
 static char s_url[32];
+// 允许访问设置页的 Host。AP 模式固定 192.168.4.1；STA 模式是设备拿到的
+// 局域网 IP（例如 192.168.50.191）。在 start 时算好，供 handler_index 校验。
+static char s_host[40];
+static char s_host_with_port[48];
 
 // 2026-09-13 修复(B8):上传接口原先完全无鉴权,同一局域网任何人都能 POST
 // /api/profile 或 /api/avatar 改写名片与人像。现在每次开启上传窗口生成一个
@@ -83,7 +87,9 @@ static esp_err_t send_json(httpd_req_t *req, int status, const char *json) {
 
 static esp_err_t handler_captive(httpd_req_t *req) {
     httpd_resp_set_status(req, "302 Found");
-    httpd_resp_set_hdr(req, "Location", "http://192.168.4.1/");
+    char location[64];
+    std::snprintf(location, sizeof(location), "http://%s/", s_host);
+    httpd_resp_set_hdr(req, "Location", location);
     httpd_resp_set_hdr(req, "Cache-Control", "no-store, max-age=0");
     return httpd_resp_send(req, nullptr, 0);
 }
@@ -91,7 +97,7 @@ static esp_err_t handler_captive(httpd_req_t *req) {
 static esp_err_t handler_index(httpd_req_t *req) {
     char host[64];
     if (httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host)) != ESP_OK ||
-        (strcmp(host, "192.168.4.1") && strcmp(host, "192.168.4.1:80")))
+        (strcmp(host, s_host) && strcmp(host, s_host_with_port)))
         return handler_captive(req);
     httpd_resp_set_type(req, "text/html; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store, max-age=0");
@@ -650,7 +656,24 @@ static esp_err_t handler_finish(httpd_req_t *req) {
 
 esp_err_t home_upload_start(void) {
     if (s_server) return ESP_OK;
-    if (!WifiManager::GetInstance().IsConfigMode()) return ESP_ERR_INVALID_STATE;
+    // 设置页现在两种模式都能开：
+    //   - AP 配网模式：首次开机或长按下载键进配网，地址 192.168.4.1
+    //   - STA 模式：已连上 Wi-Fi，直接用设备拿到的局域网 IP 打开设置页，
+    //     不必再走配网流程（自定义电台/播客、名片等都能改）。
+    const bool ap_mode = WifiManager::GetInstance().IsConfigMode();
+    const bool sta_mode = WifiManager::GetInstance().IsConnected();
+    if (!ap_mode && !sta_mode) return ESP_ERR_INVALID_STATE;
+
+    if (ap_mode) {
+        std::snprintf(s_host, sizeof(s_host), "192.168.4.1");
+    } else {
+        const std::string ip = WifiManager::GetInstance().GetIpAddress();
+        // 没拿到 IP（刚连上还在 DHCP）时拒绝，避免显示空的 http://。
+        if (ip.empty() || ip == "0.0.0.0") return ESP_ERR_INVALID_STATE;
+        std::snprintf(s_host, sizeof(s_host), "%s", ip.c_str());
+    }
+    std::snprintf(s_host_with_port, sizeof(s_host_with_port), "%s:80", s_host);
+
     s_network_state = 0; s_finish_at = 0; s_target_ssid.clear();
     s_saved_networks = SsidManager::GetInstance().GetSsidList();
     s_had_saved = !s_saved_networks.empty();
@@ -724,9 +747,8 @@ esp_err_t home_upload_start(void) {
         }
     }
 
-    snprintf(s_url, sizeof(s_url), "http://%s",
-             "192.168.4.1");
-    ESP_LOGI(TAG, "Upload server started at %s", s_url);
+    snprintf(s_url, sizeof(s_url), "http://%s", s_host);
+    ESP_LOGI(TAG, "Upload server started at %s (mode=%s)", s_url, ap_mode ? "AP" : "STA");
     return ESP_OK;
 }
 

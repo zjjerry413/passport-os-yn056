@@ -11,7 +11,9 @@ constexpr std::size_t kRealtimeBytes = 22 * 1024;
 // Same exclusive owner as the realtime stack/frame area. Xiaozhi's Opus
 // half-duplex encoder/decoder, Muse reassembly and Radio compressed FIFO never
 // coexist. Codec handoffs require the audio worker to be completely idle.
-constexpr std::size_t kAuxBytes = 26 * 1024;
+// 34 KiB: 电视伴音完整目录(CCTV1-17 + 第一财经, 18 站)需要更大的 station 数组,
+// 同时保留 >=6 KiB 的 HLS 解析 scratch(见 radio_player.cc 的 static_assert)。
+constexpr std::size_t kAuxBytes = 34 * 1024;
 constexpr std::size_t kBytes = kRealtimeBytes + kAuxBytes;
 alignas(16) inline std::uint8_t storage[kBytes];
 inline std::uint8_t *aux() { return storage + kRealtimeBytes; }
