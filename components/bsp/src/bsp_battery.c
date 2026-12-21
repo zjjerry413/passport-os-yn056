@@ -12,14 +12,11 @@
 #include "freertos/semphr.h"
 #include "driver/gpio.h"
 #include "esp_adc/adc_oneshot.h"
-#include "esp_adc/adc_cali.h"
-#include "esp_adc/adc_cali_scheme.h"
 #include <stdbool.h>
 
 static const char *TAG = "bsp_batt";
 
 static adc_oneshot_unit_handle_t s_adc;
-static adc_cali_handle_t s_cali = NULL;
 static SemaphoreHandle_t s_lock;
 static int s_soc = -1;         // 当前显示 SOC(%)
 static int s_mv  = -1;         // 电池电压(mV)
@@ -39,18 +36,6 @@ static const struct {
     {2430, 100},
 };
 #define kBatteryLevelCount (sizeof(kBatteryLevels) / sizeof(kBatteryLevels[0]))
-
-static bool adc_cali_init(void) {
-#if ADC_CALI_SCHEME_LINE_FITTING_SUPPORTED
-    adc_cali_line_fitting_config_t lcfg = {
-        .unit_id = BSP_BATTERY_ADC_UNIT,
-        .atten = BSP_BATTERY_ADC_ATTEN,
-        .bitwidth = BSP_BATTERY_ADC_WIDTH,
-    };
-    if (adc_cali_create_scheme_line_fitting(&lcfg, &s_cali) == ESP_OK) return true;
-#endif
-    return false;
-}
 
 esp_err_t bsp_battery_init(void) {
     if (!s_lock) s_lock = xSemaphoreCreateMutex();
@@ -81,7 +66,6 @@ esp_err_t bsp_battery_init(void) {
     e = adc_oneshot_config_channel(s_adc, BSP_BATTERY_ADC_CH, &chcfg);
     if (e != ESP_OK) { ESP_LOGE(TAG, "ADC 通道配置失败: %s", esp_err_to_name(e)); return e; }
 
-    adc_cali_init();
     bsp_battery_poll();
     ESP_LOGI(TAG, "YN056 ADC 电量检测就绪: ADC1_CH%d(GPIO%d), 充电脚 GPIO%d, charging=%d",
              BSP_BATTERY_ADC_CH, BSP_BATTERY_ADC_GPIO,
@@ -106,13 +90,14 @@ void bsp_battery_poll(void) {
     }
     const int avg = raw_sum / kSamples;
 
-    // 电压:优先用标定曲线;无标定则按 12bit 满量程近似(仅作参考)
-    if (s_cali) {
-        int mv = 0;
-        if (adc_cali_raw_to_voltage(s_cali, avg, &mv) == ESP_OK) s_mv = mv;
-    } else {
-        s_mv = (avg * 3300 * 4) / 4095;  // 12bit 满量程 × 衰减系数近似
-    }
+    // 电压:统一用原版 ADC 查找表区间(1970..2430 ↔ 约 3500..4200mV)线性映射。
+    // 分压比未知,不用 adc_cali 的引脚电压直接换算,避免给出离谱电压影响
+    // companion_api 上报与低电量判断。SOC 已经由同一张表给出,两者一致。
+    const int lo_adc = kBatteryLevels[0].adc;                       // 1970
+    const int hi_adc = kBatteryLevels[kBatteryLevelCount - 1].adc;  // 2430
+    if (avg <= lo_adc) s_mv = 3500;
+    else if (avg >= hi_adc) s_mv = 4200;
+    else s_mv = 3500 + (avg - lo_adc) * (4200 - 3500) / (hi_adc - lo_adc);
 
     // SOC:用原版标定的 ADC 值表线性插值(与供电电压解耦,真机更准)
     int level;
