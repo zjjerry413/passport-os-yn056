@@ -43,13 +43,13 @@
 // [YN056 port] 按键:三个独立 GPIO,低电平按下(内部上拉)
 //   BOOT/唤醒 = GPIO4, 音量+ = GPIO3, 音量- = GPIO0
 // 映射成 passport-os 的三键语义:
-//   UP(上)    = 音量+ GPIO3
-//   DOWN(下)  = 音量- GPIO0
+//   UP(上/左) = 音量- GPIO0   —— 实测音量+ 在屏幕上是"向下/右",交换后符合直觉
+//   DOWN(下/右)= 音量+ GPIO3
 //   OK(确定)  = BOOT/唤醒 GPIO4
 // ============================================================================
 #define BSP_BTN_COUNT        3
-#define BSP_BTN_UP_GPIO      3      // 音量+
-#define BSP_BTN_DOWN_GPIO    0      // 音量-
+#define BSP_BTN_UP_GPIO      0      // 音量- (屏幕左/上导航)
+#define BSP_BTN_DOWN_GPIO    3      // 音量+ (屏幕右/下导航)
 #define BSP_BTN_OK_GPIO      4      // BOOT/唤醒
 #define BSP_BTN_ACTIVE_LEVEL 0      // 低电平按下
 
@@ -66,6 +66,18 @@
 #define BSP_I2C_SCL          12
 #define BSP_I2C_ES8311_ADDR  0x18    // 7 位地址(8 位形式为 0x30)
 #define BSP_I2C_CW2017_ADDR  0x63    // YN056 无此芯片,保留定义避免编译错误
+
+// ============================================================================
+// [YN056 port] 电量:ADC1_CH0 (GPIO1) 分压采样 + GPIO7 充电指示
+// 取自 YN056 原厂板型 config.h: BATTERY_ADC_PIN=GPIO1, CHARGING_GPIO=GPIO7
+// YN056 无 CW2017 电量计,改用 ADC 电压 + 线性插值估算 SOC。
+// ============================================================================
+#define BSP_BATTERY_ADC_GPIO   1
+#define BSP_BATTERY_ADC_CH     ADC_CHANNEL_0
+#define BSP_BATTERY_ADC_UNIT   ADC_UNIT_1
+#define BSP_BATTERY_ADC_ATTEN  ADC_ATTEN_DB_12
+#define BSP_BATTERY_ADC_WIDTH  ADC_BITWIDTH_12
+#define BSP_BATTERY_CHARGING_GPIO 7   // 高电平=正在充电
 
 // ============================================================================
 // [YN056 port] 音频:ES8311,I2S 全双工

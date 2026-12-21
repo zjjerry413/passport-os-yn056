@@ -1,5 +1,6 @@
 // main/ui/ui_pixel.c —— 全机共享的像素风设计系统实现。见 ui_pixel.h。
 #include "ui_pixel.h"
+#include "bsp_pins.h"   // [YN056] BSP_LCD_H:footer 按屏幕高度贴底,兼容 240/320
 
 #include <stdio.h>
 #include <string.h>
@@ -195,16 +196,26 @@ void ui_pixel_action_press(lv_obj_t *label)
 lv_obj_t *ui_pixel_footer(lv_obj_t *parent, const char *action, const char *navigation,
                           const lv_font_t *font)
 {
+    // [YN056] 原版按 240x320 硬编码(divider=272, primary=276, secondary=298),
+    // 在 240 高方屏上整块 footer 掉到屏幕外,表现为"最后一行显示不出来"。
+    // 改为按 BSP_LCD_H 贴底:保留原版各元素到屏幕底部的距离,
+    // 320 屏仍是 272/276/298,240 屏变成 192/196/218,两行都可见。
+    const int h = BSP_LCD_H;
+    const int line_h = 20;
+    const int divider_y = h - 48;   // 320→272, 240→192
+    const int primary_y = h - 44;   // 320→276, 240→196
+    const int nav_y     = h - 22;   // 320→298, 240→218
     // Key hints recede behind content: dim action, navigation one step quieter
     // (80% keeps >= 3.8:1 even on the light theme).
-    block(parent, 12, 272, 216, 1, UI_BORDER);
+    block(parent, 12, divider_y, 216, 1, UI_BORDER);
     lv_obj_t *primary = ui_pixel_label(parent, action, font, UI_TEXT_DIM);
     lv_obj_t *secondary = ui_pixel_label(parent, navigation, font, UI_TEXT_DIM);
     lv_obj_set_style_text_opa(secondary, LV_OPA_80, 0);
     lv_obj_t *lines[] = {primary, secondary};
+    lv_obj_set_pos(lines[0], 12, primary_y);
+    lv_obj_set_pos(lines[1], 12, nav_y);
     for (int i = 0; i < 2; ++i) {
-        lv_obj_set_pos(lines[i], 12, 276 + i * 22);
-        lv_obj_set_size(lines[i], 216, 20);
+        lv_obj_set_size(lines[i], 216, line_h);
         lv_obj_set_style_text_align(lines[i], LV_TEXT_ALIGN_CENTER, 0);
         lv_label_set_long_mode(lines[i], LV_LABEL_LONG_MODE_DOTS);
     }

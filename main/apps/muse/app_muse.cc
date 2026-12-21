@@ -3,6 +3,7 @@
 #include "passport_muse.h"
 #include "bsp_display.h"
 #include "bsp_battery.h"
+#include "bsp_pins.h"   // [YN056] BSP_LCD_H
 #include "app_fonts.h"
 #include "ui_pixel.h"
 #include "wifi_manager.h"
@@ -58,7 +59,7 @@ void show(unsigned index) {
     if (!viewer) {
         viewer = lv_obj_create(s_screen);
         lv_obj_remove_style_all(viewer);
-        lv_obj_set_size(viewer, 240, 320);
+        lv_obj_set_size(viewer, BSP_LCD_W, BSP_LCD_H);
         lv_obj_set_style_bg_color(viewer, lv_color_black(), 0);
         lv_obj_set_style_bg_opa(viewer, LV_OPA_COVER, 0);
         photo = lv_image_create(viewer);

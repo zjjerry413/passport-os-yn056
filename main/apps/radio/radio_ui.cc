@@ -18,6 +18,7 @@
 #include "ui/ssid_text.h"
 #include "apps/home/home_clock.h"
 #include "launcher/app_registry.h"
+#include "bsp_pins.h"   // [YN056] BSP_LCD_H:主界面底部元素按屏高定位
 
 #include <algorithm>
 #include <cmath>
@@ -55,7 +56,22 @@ constexpr std::size_t kWifiVisibleRows = 6;
 constexpr std::size_t kWifiMaxKeys = 35;
 constexpr uint16_t kVideoWidth = 240;
 constexpr uint16_t kVideoHeight = 320;
-constexpr uint16_t kJpegMcuHeight = 16;
+// [YN056] 主界面竖向布局基线。原版为 320 高硬编码;240 方屏需要整体上移,
+// 否则频率读数(y203)、电平表(y242)和 footer(y272)全部掉到屏幕外。
+constexpr int kUiH = BSP_LCD_H;
+constexpr bool kSquareScreen = (BSP_LCD_H <= 240);
+// 主面板(站点窗)高度与位置
+constexpr int kPanelY = kSquareScreen ? 64 : 74;
+constexpr int kPanelH = kSquareScreen ? 66 : 77;
+// 频率刻度盘
+constexpr int kDialY = kSquareScreen ? 136 : 156;
+// 频率大号读数
+constexpr int kReadoutY = kSquareScreen ? 148 : 203;
+constexpr int kReadoutH = kSquareScreen ? 30 : 40;
+// 电平表(紧贴在 footer 分隔线 y192 之上)
+constexpr int kMeterY = kSquareScreen ? 181 : 242;
+constexpr int kMeterH = kSquareScreen ? 10 : 22;
+constexpr int kJpegMcuHeight = 16;
 constexpr uint8_t kMaxVideoScale = 2;
 constexpr std::size_t kJpegWorkSize = 4096;
 
@@ -381,11 +397,14 @@ void draw_radio_dial(lv_event_t *event) {
 void draw_radio_body(lv_event_t *event) {
     pixel_scene::Ink ink(event);
     // A compact physical receiver: station window, tuner and speaker grille.
-    ink.box(12, 74, 216, 77, kPanel);
-    ink.box(12, 74, 3, 12, kAmber);
-    ink.box(225, 139, 3, 12, kAmber);
-    for (int y = 211; y < 237; y += 6)
-        for (int x = 164; x < 224; x += 6) ink.box(x, y, 2, 2, kMuted);
+    ink.box(12, kPanelY, 216, kPanelH, kPanel);
+    ink.box(12, kPanelY, 3, 12, kAmber);
+    ink.box(225, kPanelY + kPanelH - 12, 3, 12, kAmber);
+    // 扬声器网格:320 屏在 y211-237;240 屏上移,避免与 footer/电平表重叠。
+    if (!kSquareScreen) {
+        for (int y = 211; y < 237; y += 6)
+            for (int x = 164; x < 224; x += 6) ink.box(x, y, 2, 2, kMuted);
+    }
 }
 
 void apply_dial(bool animate) {
@@ -595,7 +614,7 @@ void build_main() {
     s_needle_x = kDialNeedleHome;
     s_last_sleep_seconds = UINT32_MAX;
 
-    s_main_group = make_box(s_screen, 0, 0, 240, 320, kBackground);
+    s_main_group = make_box(s_screen, 0, 0, 240, kUiH, kBackground);
     lv_obj_add_event_cb(s_main_group, draw_radio_body, LV_EVENT_DRAW_MAIN, nullptr);
 
     ui_pixel_top_bar(s_main_group);
@@ -608,21 +627,25 @@ void build_main() {
     s_battery_ticks = 0;
     s_clock_tick = lv_tick_get() - 1000;
 
-    s_station_number=make_label(s_main_group,"",12,42,104,UI_TEXT_DIM,&lv_font_montserrat_14);
-    s_status=make_label(s_main_group,"",116,42,112,UI_TEXT_DIM);
+    const int row_y     = kSquareScreen ? 34 : 42;   // 站点号/状态行
+    const int name_y    = kSquareScreen ? 68 : 82;   // 站名
+    const int desc_y    = kSquareScreen ? 104 : 126; // 方位/描述
+    s_station_number=make_label(s_main_group,"",12,row_y,104,UI_TEXT_DIM,&lv_font_montserrat_14);
+    s_status=make_label(s_main_group,"",116,row_y,112,UI_TEXT_DIM);
     lv_obj_set_height(s_status,20);lv_obj_set_style_text_align(s_status,LV_TEXT_ALIGN_RIGHT,0);
-    s_sleep_timer=make_label(s_main_group,"",116,42,112,UI_TEXT_DIM);
+    s_sleep_timer=make_label(s_main_group,"",116,row_y,112,UI_TEXT_DIM);
     lv_obj_set_style_text_align(s_sleep_timer,LV_TEXT_ALIGN_RIGHT,0);
     // One font for every dynamic name: the old 26px subset and 16px fallback
     // made individual Han glyphs jump in size within the same title.
-    s_station_name=make_label(s_main_group,"",22,82,196,kText,&buddy_font_16);
-    lv_obj_set_height(s_station_name,44);lv_label_set_long_mode(s_station_name,LV_LABEL_LONG_DOT);
+    s_station_name=make_label(s_main_group,"",22,name_y,196,kText,&buddy_font_16);
+    lv_obj_set_height(s_station_name,kSquareScreen ? 34 : 44);
+    lv_label_set_long_mode(s_station_name,LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_line_space(s_station_name,3,0);
-    s_station_description=make_label(s_main_group,"",12,126,216,UI_TEXT_DIM);
+    s_station_description=make_label(s_main_group,"",12,desc_y,216,UI_TEXT_DIM);
     lv_obj_add_flag(s_station_description,LV_OBJ_FLAG_HIDDEN);
-    s_location=make_label(s_main_group,"",22,126,196,UI_TEXT_DIM);
+    s_location=make_label(s_main_group,"",22,desc_y,196,UI_TEXT_DIM);
     lv_obj_set_height(s_location,22);
-    lv_obj_t *dial=make_box(s_main_group,12,156,216,42,kBackground);
+    lv_obj_t *dial=make_box(s_main_group,12,kDialY,216,42,kBackground);
     lv_obj_add_event_cb(dial, draw_radio_dial, LV_EVENT_DRAW_MAIN, nullptr);
     for(int mhz=88;mhz<=108;mhz+=4){
         const int x=kDialTrackLeft+(mhz*10-kDialBandLow)*(kDialTrackRight-kDialTrackLeft)/(kDialBandHigh-kDialBandLow);
@@ -631,9 +654,9 @@ void build_main() {
     }
     s_dial_glow=nullptr;
     s_dial_needle=make_box(dial,kDialNeedleHome-kDialNeedleWidth/2,18,kDialNeedleWidth,23,kAmber);
-    s_dial_readout=make_label(s_main_group,"",12,203,146,kAmber,&ui_digits_32);
-    lv_obj_set_height(s_dial_readout,40);
-    s_meter = make_box(s_main_group, 12, 242, 216, 22, kBackground);
+    s_dial_readout=make_label(s_main_group,"",12,kReadoutY,146,kAmber,&ui_digits_32);
+    lv_obj_set_height(s_dial_readout,kReadoutH);
+    s_meter = make_box(s_main_group, 12, kMeterY, 216, kMeterH, kBackground);
     std::memset(s_drawn_levels, 0, sizeof(s_drawn_levels));
     lv_obj_add_event_cb(s_meter, draw_meter, LV_EVENT_DRAW_MAIN, nullptr);
     s_play_icon=make_label(s_main_group,"",0,0,1,kAmber);lv_obj_add_flag(s_play_icon,LV_OBJ_FLAG_HIDDEN);
@@ -683,10 +706,13 @@ void build_config(const char *ssid, const char *url) {
                                    0, 104, 204, kMuted,
                                    &lv_font_montserrat_14);
     set_centered(address);
-    hint = make_label(s_screen, PASSPORT_TR("请选择 2.4G 无线网络", "請選擇 2.4G 無線網路"), 12, 259, 216, kText);
+    // [YN056] 240 方屏:这两行原在 y259/291,已上移;320 屏保持原位。
+    const int net_hint_y = kSquareScreen ? 172 : 259;
+    const int done_hint_y = kSquareScreen ? 196 : 291;
+    hint = make_label(s_screen, PASSPORT_TR("请选择 2.4G 无线网络", "請選擇 2.4G 無線網路"), 12, net_hint_y, 216, kText);
     make_taskbar(s_screen);
     set_centered(hint);
-    hint = make_label(s_screen, PASSPORT_TR("配网完成后会自动开始播放", "配網完成後會自動開始播放"), 12, 291, 216, UI_TEXT);
+    hint = make_label(s_screen, PASSPORT_TR("配网完成后会自动开始播放", "配網完成後會自動開始播放"), 12, done_hint_y, 216, UI_TEXT);
     set_centered(hint);
 }
 
