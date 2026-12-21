@@ -8,6 +8,15 @@
 #include "nvs.h"
 
 namespace {
+// 定长有界拷贝,避免 -Wformat-truncation 把整个条目数组当作潜在超长源。
+template <std::size_t N>
+void copy_bounded(char (&dst)[N], const char *src) {
+    std::size_t length = 0;
+    while (length + 1 < N && src[length]) ++length;
+    std::memcpy(dst, src, length);
+    dst[length] = '\0';
+}
+
 const char *kTag = "custom_feeds";
 const char *kNvsNamespace = "custom_feeds";
 const char *kRadioKey = "radios";
@@ -90,9 +99,9 @@ std::size_t custom_feeds_load_radio(RadioStation *stations, std::size_t capacity
         if (!entries[i].name[0] || !entries[i].url[0]) continue;
         RadioStation &station = stations[installed++];
         station = {};
-        std::snprintf(station.name, sizeof(station.name), "%s", entries[i].name);
-        std::snprintf(station.description, sizeof(station.description), "%s", "自定义电台 · 网络直播");
-        std::snprintf(station.url, sizeof(station.url), "%s", entries[i].url);
+        copy_bounded(station.name, entries[i].name);
+        copy_bounded(station.description, "自定义电台 · 网络直播");
+        copy_bounded(station.url, entries[i].url);
     }
     return installed;
 }
