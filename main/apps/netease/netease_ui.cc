@@ -379,18 +379,19 @@ void render_login(const Snapshot &v) {
     else if (!s_qr || hash != s_qr_hash) {
         if (!s_qr) {
             s_qr = lv_qrcode_create(s_login_group);
-            lv_qrcode_set_size(s_qr, 136);
+            lv_qrcode_set_size(s_qr, 116);
             // Black on white for any theme: scanners need the contrast.
             lv_qrcode_set_dark_color(s_qr, lv_color_hex(0x000000));
             lv_qrcode_set_light_color(s_qr, lv_color_hex(0xFFFFFF));
             lv_qrcode_set_quiet_zone(s_qr, true);
-            // Screen y (QR bottom 167/172 above the 182 hint), minus the 27 px
-            // group offset that text()/box() also subtract.
-            lv_obj_set_pos(s_qr, (240 - 136) / 2, (v.qq ? 31 : 36) - 27);
+            // Screen y 32/34, QR bottom 148/150, then hint 154 / status 176 /
+            // privacy 196 — all clear of the footer capsule at 217.
+            // The 27 px group offset is also subtracted by text()/box().
+            lv_obj_set_pos(s_qr, (240 - 116) / 2, (v.qq ? 32 : 34) - 27);
         }
         if (v.mobile_qq) {
             auto *buf = lv_canvas_get_draw_buf(s_qr);
-            if (buf && buf->header.cf == LV_COLOR_FORMAT_I1 && buf->header.w == 136 && buf->header.h == 136) {
+            if (buf && buf->header.cf == LV_COLOR_FORMAT_I1 && buf->header.w == 116 && buf->header.h == 116) {
                 lv_canvas_set_palette(s_qr, 0, lv_color_to_32(lv_color_hex(0xffffff), LV_OPA_COVER));
                 lv_canvas_set_palette(s_qr, 1, lv_color_to_32(lv_color_hex(0), LV_OPA_COVER));
                 v.qq_qr.paint(buf->data + 8, buf->header.stride, buf->header.w); // skip two palette entries
@@ -531,10 +532,12 @@ void ui_create(const Lyrics *lyrics, bool qq) {
     s_message = text(s_message_group, 12, 120, 216, 64, UI_TEXT, LV_TEXT_ALIGN_CENTER, LV_LABEL_LONG_MODE_WRAP);
 
     s_login_group = group(s_screen);
-    s_login_hint = text(s_login_group, 12, 182, 216, 20, UI_TEXT, LV_TEXT_ALIGN_CENTER);
+    // [YN056] 原来的提示/状态/隐私在 182/206/210,状态与隐私彼此重叠且
+    // 都被底部胶囊(217 起)盖住。整体上移,QR 缩到 116px 仍足够扫码。
+    s_login_hint = text(s_login_group, 12, 154, 216, 20, UI_TEXT, LV_TEXT_ALIGN_CENTER);
     lv_label_set_text(s_login_hint, qq ? PASSPORT_TR("用微信扫码登录 QQ 音乐", "用微信掃碼登入 QQ 音樂") : PASSPORT_TR("用网易云音乐 App 扫码登录", "用網易雲音樂 App 掃碼登入"));
-    s_login_status = text(s_login_group, 12, 206, 216, 20, UI_ACCENT, LV_TEXT_ALIGN_CENTER);
-    lv_obj_t *privacy = text(s_login_group, 12, 210, 216, 20, UI_TEXT_DIM, LV_TEXT_ALIGN_CENTER);
+    s_login_status = text(s_login_group, 12, 176, 216, 20, UI_ACCENT, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t *privacy = text(s_login_group, 12, 196, 216, 20, UI_TEXT_DIM, LV_TEXT_ALIGN_CENTER);
     lv_label_set_text(privacy, qq ? PASSPORT_TR("登录信息保存在本机", "登入資訊儲存在本機") : PASSPORT_TR("登录信息只保存在本机", "登入資訊僅儲存在本機"));
 
     s_player_group = group(s_screen);

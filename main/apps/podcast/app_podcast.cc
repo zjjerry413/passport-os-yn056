@@ -561,7 +561,7 @@ void draw_menu_channel(lv_event_t *event) {
     };
     pixel_scene::Ink ink(event);
     if (menu_row_active[idx]) {
-        media_visuals::draw_active_bar(ink, 28, studio ? UI_WARNING : UI_ACCENT);
+        media_visuals::draw_active_bar(ink, 22, studio ? UI_WARNING : UI_ACCENT);
     }
     media_visuals::draw_bitmap(ink, 10, 8, kChannelIcons[idx], colors[idx], 1);
 }
@@ -1014,7 +1014,9 @@ void build_ui() {
     menu_hero_active = false;
     for (bool &a : menu_row_active) a = false;
 
-    menu_hero = make_box(menu_group, 12, 54, 216, 52, UI_SURFACE);
+    // [YN056] 5 个分类行原来 112..264,后两行被底部胶囊压住或整行跑出屏幕;
+    // 压缩 hero 与行高,让 5 行全部落在 102..216 的可见区。
+    menu_hero = make_box(menu_group, 12, 50, 216, 48, UI_SURFACE);
     lv_obj_set_style_border_width(menu_hero, 1, 0);
     lv_obj_set_style_border_color(menu_hero, lv_color_hex(UI_BORDER), 0);
     if (studio) lv_obj_set_style_radius(menu_hero, 8, 0);
@@ -1032,19 +1034,19 @@ void build_ui() {
     lv_label_set_long_mode(menu_hero_sub, LV_LABEL_LONG_DOT);
 
     for (std::size_t i = 0; i < kMenuChannels; ++i) {
-        const int y = 112 + static_cast<int>(i) * 31;
-        menu_rows[i] = make_box(menu_group, 12, y, 216, 28, UI_SURFACE);
+        const int y = 102 + static_cast<int>(i) * 23;
+        menu_rows[i] = make_box(menu_group, 12, y, 216, 22, UI_SURFACE);
         lv_obj_set_style_border_width(menu_rows[i], 1, 0);
         lv_obj_set_style_border_color(menu_rows[i], lv_color_hex(UI_BORDER), 0);
         if (studio) lv_obj_set_style_radius(menu_rows[i], 6, 0);
         lv_obj_add_event_cb(menu_rows[i], draw_menu_channel, LV_EVENT_DRAW_MAIN_END,
                             reinterpret_cast<void *>(static_cast<uintptr_t>(i)));
         menu_labels[i] = ui_pixel_label(menu_rows[i], "", &buddy_font_16, UI_TEXT_DIM);
-        lv_obj_set_pos(menu_labels[i], 28, 3);
+        lv_obj_set_pos(menu_labels[i], 28, 1);
         lv_obj_set_size(menu_labels[i], 110, 20);
         lv_label_set_long_mode(menu_labels[i], LV_LABEL_LONG_DOT);
         menu_tags[i] = ui_pixel_label(menu_rows[i], "", &buddy_font_16, UI_TEXT_DIM);
-        lv_obj_set_pos(menu_tags[i], 140, 3);
+        lv_obj_set_pos(menu_tags[i], 140, 1);
         lv_obj_set_size(menu_tags[i], 66, 20);
         lv_obj_set_style_text_align(menu_tags[i], LV_TEXT_ALIGN_RIGHT, 0);
         lv_label_set_long_mode(menu_tags[i], LV_LABEL_LONG_DOT);

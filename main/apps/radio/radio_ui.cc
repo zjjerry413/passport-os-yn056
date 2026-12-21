@@ -61,16 +61,19 @@ constexpr uint16_t kVideoHeight = 320;
 constexpr int kUiH = BSP_LCD_H;
 constexpr bool kSquareScreen = (BSP_LCD_H <= 240);
 // 主面板(站点窗)高度与位置
-constexpr int kPanelY = kSquareScreen ? 64 : 74;
-constexpr int kPanelH = kSquareScreen ? 66 : 77;
+// [YN056] 方屏重排:原来刻度盘 136..178 与读数 148..184 重叠(NET 01 压在
+// 频率刻度上),电平表 181..191 又与读数尾部相碰。现在三段自上而下分开:
+// 站点窗 56..110 / 刻度盘 112..148 / 读数 150..180 / 电平表 188..196。
+constexpr int kPanelY = kSquareScreen ? 56 : 74;
+constexpr int kPanelH = kSquareScreen ? 54 : 77;
 // 频率刻度盘
-constexpr int kDialY = kSquareScreen ? 136 : 156;
+constexpr int kDialY = kSquareScreen ? 112 : 156;
 // 频率大号读数
-constexpr int kReadoutY = kSquareScreen ? 148 : 203;
+constexpr int kReadoutY = kSquareScreen ? 150 : 203;
 constexpr int kReadoutH = kSquareScreen ? 30 : 40;
 // 电平表(紧贴在 footer 分隔线 y192 之上)
-constexpr int kMeterY = kSquareScreen ? 181 : 242;
-constexpr int kMeterH = kSquareScreen ? 10 : 22;
+constexpr int kMeterY = kSquareScreen ? 188 : 242;
+constexpr int kMeterH = kSquareScreen ? 8 : 22;
 constexpr int kJpegMcuHeight = 16;
 constexpr uint8_t kMaxVideoScale = 2;
 constexpr std::size_t kJpegWorkSize = 4096;
@@ -360,10 +363,11 @@ int dial_x_for_station() {
 void place_needle(int32_t x) {
     s_needle_x = x;
     if (s_dial_needle) {
-        lv_obj_set_pos(s_dial_needle, static_cast<int>(x) - kDialNeedleWidth / 2, 18);
+        lv_obj_set_pos(s_dial_needle, static_cast<int>(x) - kDialNeedleWidth / 2,
+                       kSquareScreen ? 14 : 18);
     }
     if (s_dial_glow) {
-        lv_obj_set_pos(s_dial_glow, static_cast<int>(x) - 9, 33);
+        lv_obj_set_pos(s_dial_glow, static_cast<int>(x) - 9, kSquareScreen ? 26 : 33);
     }
 }
 
@@ -376,10 +380,12 @@ void draw_meter(lv_event_t *event) {
     for (std::size_t i = 0; i < kMeterCount; ++i) {
         const uint8_t level = s_drawn_levels[i];
         if (!level) continue;
-        const int height = 2 + level * 19 / 100;
+        // 方屏电平表只有 8px 高,柱子按实际高度缩放,不再用原版 22px 的
+        // 基线(否则会从表框顶部溢出,压到 NET 读数上)。
+        const int height = 2 + level * (kMeterH - 4) / 100;
         const uint32_t color = studio ? ui_studio_meter_color(i, kMeterCount, level)
                                       : (level > 85 ? kRed : level > 62 ? kAmber : kGreen);
-        ink.box(2 + static_cast<int>(i) * 12, 22 - height, 8, height, color);
+        ink.box(2 + static_cast<int>(i) * 12, kMeterH - height, 8, height, color);
     }
 }
 
@@ -389,9 +395,14 @@ void draw_radio_dial(lv_event_t *event) {
     for (int i = 0; i < count; ++i) {
         const int x = kDialTrackLeft + i * (kDialTrackRight - kDialTrackLeft) / (count - 1);
         const bool major = (kDialBandLow + i * 5) % 40 == 0;
-        ink.box(x, major ? 25 : 30, major ? 2 : 1, major ? 11 : 6, kMuted);
+        if (kSquareScreen) {
+            ink.box(x, major ? 20 : 24, major ? 2 : 1, major ? 8 : 5, kMuted);
+        } else {
+            ink.box(x, major ? 25 : 30, major ? 2 : 1, major ? 11 : 6, kMuted);
+        }
     }
-    ink.box(kDialTrackLeft, 36, kDialTrackRight - kDialTrackLeft + 1, 1, kGrid);
+    ink.box(kDialTrackLeft, kSquareScreen ? 32 : 36,
+            kDialTrackRight - kDialTrackLeft + 1, 1, kGrid);
 }
 
 void draw_radio_body(lv_event_t *event) {
@@ -627,9 +638,9 @@ void build_main() {
     s_battery_ticks = 0;
     s_clock_tick = lv_tick_get() - 1000;
 
-    const int row_y     = kSquareScreen ? 34 : 42;   // 站点号/状态行
-    const int name_y    = kSquareScreen ? 68 : 82;   // 站名
-    const int desc_y    = kSquareScreen ? 104 : 126; // 方位/描述
+    const int row_y     = kSquareScreen ? 32 : 42;   // 站点号/状态行
+    const int name_y    = kSquareScreen ? 60 : 82;   // 站名
+    const int desc_y    = kSquareScreen ? 90 : 126;  // 方位/描述
     s_station_number=make_label(s_main_group,"",12,row_y,104,UI_TEXT_DIM,&lv_font_montserrat_14);
     s_status=make_label(s_main_group,"",116,row_y,112,UI_TEXT_DIM);
     lv_obj_set_height(s_status,20);lv_obj_set_style_text_align(s_status,LV_TEXT_ALIGN_RIGHT,0);
@@ -638,14 +649,14 @@ void build_main() {
     // One font for every dynamic name: the old 26px subset and 16px fallback
     // made individual Han glyphs jump in size within the same title.
     s_station_name=make_label(s_main_group,"",22,name_y,196,kText,&buddy_font_16);
-    lv_obj_set_height(s_station_name,kSquareScreen ? 34 : 44);
+    lv_obj_set_height(s_station_name,kSquareScreen ? 28 : 44);
     lv_label_set_long_mode(s_station_name,LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_line_space(s_station_name,3,0);
     s_station_description=make_label(s_main_group,"",12,desc_y,216,UI_TEXT_DIM);
     lv_obj_add_flag(s_station_description,LV_OBJ_FLAG_HIDDEN);
     s_location=make_label(s_main_group,"",22,desc_y,196,UI_TEXT_DIM);
-    lv_obj_set_height(s_location,22);
-    lv_obj_t *dial=make_box(s_main_group,12,kDialY,216,42,kBackground);
+    lv_obj_set_height(s_location,18);
+    lv_obj_t *dial=make_box(s_main_group,12,kDialY,216,kSquareScreen ? 36 : 42,kBackground);
     lv_obj_add_event_cb(dial, draw_radio_dial, LV_EVENT_DRAW_MAIN, nullptr);
     for(int mhz=88;mhz<=108;mhz+=4){
         const int x=kDialTrackLeft+(mhz*10-kDialBandLow)*(kDialTrackRight-kDialTrackLeft)/(kDialBandHigh-kDialBandLow);
@@ -653,7 +664,9 @@ void build_main() {
         set_centered(number);
     }
     s_dial_glow=nullptr;
-    s_dial_needle=make_box(dial,kDialNeedleHome-kDialNeedleWidth/2,18,kDialNeedleWidth,23,kAmber);
+    s_dial_needle=make_box(dial,kDialNeedleHome-kDialNeedleWidth/2,
+                           kSquareScreen ? 14 : 18,kDialNeedleWidth,
+                           kSquareScreen ? 16 : 23,kAmber);
     s_dial_readout=make_label(s_main_group,"",12,kReadoutY,146,kAmber,&ui_digits_32);
     lv_obj_set_height(s_dial_readout,kReadoutH);
     s_meter = make_box(s_main_group, 12, kMeterY, 216, kMeterH, kBackground);

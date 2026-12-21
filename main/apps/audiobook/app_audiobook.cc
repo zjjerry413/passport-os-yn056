@@ -687,13 +687,13 @@ void draw_menu_hero(lv_event_t *event) {
     const bool studio = ui_theme_is_studio();
     const uint32_t spine = studio ? UI_TERTIARY : UI_ACCENT;
     const uint32_t ribbon = studio ? UI_WARNING : UI_ACCENT;
-    if (menu_hero_active) media_visuals::draw_active_bar(ink, 66, spine);
-    media_visuals::draw_mini_book(ink, 12, 18, spine, ribbon);
+    if (menu_hero_active) media_visuals::draw_active_bar(ink, 52, spine);
+    media_visuals::draw_mini_book(ink, 12, 16, spine, ribbon);
     if (menu_hero_has_book) {
-        ink.rbox(46, 54, 156, 4, UI_BORDER, studio ? 2 : 0);
+        ink.rbox(46, 42, 156, 4, UI_BORDER, studio ? 2 : 0);
         if (menu_hero_progress > 0) {
             const int fill_w = std::max(4, 156 * int(menu_hero_progress) / 100);
-            ink.rbox(46, 54, fill_w, 4, spine, studio ? 2 : 0);
+            ink.rbox(46, 42, fill_w, 4, spine, studio ? 2 : 0);
         }
     }
 }
@@ -703,14 +703,14 @@ void draw_menu_tile(lv_event_t *event) {
     if (idx >= 4) return;
     if (!menu_tile_active[idx]) return;
     pixel_scene::Ink ink(event);
-    media_visuals::draw_active_bar(ink, 48, ui_theme_is_studio() ? UI_TERTIARY : UI_ACCENT);
+    media_visuals::draw_active_bar(ink, 40, ui_theme_is_studio() ? UI_TERTIARY : UI_ACCENT);
 }
 
 void draw_menu_shelf(lv_event_t *event) {
     pixel_scene::Ink ink(event);
     const bool studio = ui_theme_is_studio();
     if (menu_shelf_active) {
-        media_visuals::draw_active_bar(ink, 30, studio ? UI_TERTIARY : UI_ACCENT);
+        media_visuals::draw_active_bar(ink, 28, studio ? UI_TERTIARY : UI_ACCENT);
     }
     media_visuals::draw_bitmap(ink, 11, 9, media_visuals::kIconShelf,
                                studio ? UI_TERTIARY : UI_ACCENT, 1);
@@ -1210,7 +1210,9 @@ void build_ui() {
     menu_hero_progress = 0;
     for (bool &a : menu_tile_active) a = false;
 
-    menu_hero = make_box(menu_group, 12, 54, 216, 66, UI_SURFACE);
+    // [YN056] 菜单区必须收在底部胶囊(y=217)之上:原 hero 54..120、
+    // 分类第二排 178..226、书架行 234..264 分别被胶囊压住或整行跑出屏幕。
+    menu_hero = make_box(menu_group, 12, 46, 216, 52, UI_SURFACE);
     lv_obj_set_style_border_width(menu_hero, 1, 0);
     lv_obj_set_style_border_color(menu_hero, lv_color_hex(UI_BORDER), 0);
     if (studio) lv_obj_set_style_radius(menu_hero, 8, 0);
@@ -1223,40 +1225,41 @@ void build_ui() {
     lv_obj_set_size(menu_hero_meta, 76, 18);
     lv_obj_set_style_text_align(menu_hero_meta, LV_TEXT_ALIGN_RIGHT, 0);
     menu_hero_title = ui_pixel_label(menu_hero, "", &buddy_font_16, UI_TEXT);
-    lv_obj_set_pos(menu_hero_title, 46, 28);
+    lv_obj_set_pos(menu_hero_title, 46, 24);
     lv_obj_set_size(menu_hero_title, 160, 22);
     lv_label_set_long_mode(menu_hero_title, LV_LABEL_LONG_DOT);
 
     for (unsigned t = 0; t < 4; ++t) {
         const int gx = 12 + static_cast<int>(t % 2) * 112;
-        const int gy = 126 + static_cast<int>(t / 2) * 52;
-        menu_tiles[t] = make_box(menu_group, gx, gy, 104, 48, UI_SURFACE);
+        const int gy = 102 + static_cast<int>(t / 2) * 40;
+        menu_tiles[t] = make_box(menu_group, gx, gy, 104, 40, UI_SURFACE);
         lv_obj_set_style_border_width(menu_tiles[t], 1, 0);
         lv_obj_set_style_border_color(menu_tiles[t], lv_color_hex(UI_BORDER), 0);
         if (studio) lv_obj_set_style_radius(menu_tiles[t], 8, 0);
         lv_obj_add_event_cb(menu_tiles[t], draw_menu_tile, LV_EVENT_DRAW_MAIN_END,
                             reinterpret_cast<void *>(static_cast<uintptr_t>(t)));
         menu_tile_labels[t] = ui_pixel_label(menu_tiles[t], "", &buddy_font_16, UI_TEXT_DIM);
-        lv_obj_set_pos(menu_tile_labels[t], 12, 4);
-        lv_obj_set_size(menu_tile_labels[t], 84, 20);
+        lv_obj_set_pos(menu_tile_labels[t], 12, 2);
+        lv_obj_set_size(menu_tile_labels[t], 84, 18);
         lv_label_set_long_mode(menu_tile_labels[t], LV_LABEL_LONG_DOT);
         menu_tile_subs[t] = ui_pixel_label(menu_tiles[t], "", &buddy_font_16, UI_TEXT_DIM);
-        lv_obj_set_pos(menu_tile_subs[t], 12, 24);
-        lv_obj_set_size(menu_tile_subs[t], 84, 20);
+        lv_obj_set_pos(menu_tile_subs[t], 12, 20);
+        lv_obj_set_size(menu_tile_subs[t], 84, 18);
         lv_label_set_long_mode(menu_tile_subs[t], LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_opa(menu_tile_subs[t], LV_OPA_70, 0);
     }
 
-    menu_shelf_row = make_box(menu_group, 12, 234, 216, 30, UI_SURFACE);
+    // 第 5 个分类(听书记录/我的书架):原来在 234..264,整行在 240 屏外。
+    menu_shelf_row = make_box(menu_group, 12, 186, 216, 28, UI_SURFACE);
     lv_obj_set_style_border_width(menu_shelf_row, 1, 0);
     lv_obj_set_style_border_color(menu_shelf_row, lv_color_hex(UI_BORDER), 0);
     if (studio) lv_obj_set_style_radius(menu_shelf_row, 6, 0);
     lv_obj_add_event_cb(menu_shelf_row, draw_menu_shelf, LV_EVENT_DRAW_MAIN_END, nullptr);
     menu_shelf_label = ui_pixel_label(menu_shelf_row, "", &buddy_font_16, UI_TEXT_DIM);
-    lv_obj_set_pos(menu_shelf_label, 28, 5);
+    lv_obj_set_pos(menu_shelf_label, 28, 3);
     lv_obj_set_size(menu_shelf_label, 148, 20);
     menu_shelf_arrow = ui_pixel_label(menu_shelf_row, ">", &lv_font_montserrat_14, UI_TEXT_DIM);
-    lv_obj_set_pos(menu_shelf_arrow, 182, 7);
+    lv_obj_set_pos(menu_shelf_arrow, 182, 5);
     lv_obj_set_size(menu_shelf_arrow, 22, 18);
     lv_obj_set_style_text_align(menu_shelf_arrow, LV_TEXT_ALIGN_RIGHT, 0);
 
