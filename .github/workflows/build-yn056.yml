@@ -1,0 +1,48 @@
+name: Build Passport OS for YN056
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build passport-os (ESP32-S3 / YN056)
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:v5.5.3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build firmware
+        shell: bash
+        run: |
+          source "$IDF_PATH/export.sh"
+          python3 -m pip install --quiet --upgrade idf-component-manager 2>/dev/null || true
+          mkdir -p build-yn056
+          cp -f sdkconfig.defaults build-yn056/sdkconfig
+          idf.py -B build-yn056 -DSDKCONFIG="$PWD/build-yn056/sdkconfig" \
+            -DIDF_TARGET=esp32s3 -DPASSPORT_PUBLIC_RELEASE=OFF \
+            -DPASSPORT_MUSE_USE_JOLLYBOT=ON -DPASSPORT_LOCALE=zh-CN \
+            build merge-bin -o yn056-merged.bin
+
+      - name: Collect artifacts
+        shell: bash
+        run: |
+          mkdir -p out
+          cp build-yn056/yn056-merged.bin out/ 2>/dev/null || true
+          cp build-yn056/sdkconfig out/ 2>/dev/null || true
+          cp build-yn056/flasher_args.json out/ 2>/dev/null || true
+          ls -lh out/
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: passport-yn056_${{ github.sha }}
+          path: out/
+          if-no-files-found: error
