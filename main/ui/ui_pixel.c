@@ -206,16 +206,23 @@ void ui_pixel_action_press(lv_obj_t *label)
 lv_obj_t *ui_pixel_footer(lv_obj_t *parent, const char *action, const char *navigation,
                           const lv_font_t *font)
 {
-    // [YN056] 240x240 方屏:原版两行贴底(divider/primary/nav 共占约 46px)会压住
-    // 下级菜单内容。v6 改为**单行贴底**(仅占底部约 20px):优先显示 action,
-    // action 为空则显示 navigation,避免挡住内容。返回的主 label 与原来一致,
-    // 调用点 lv_label_set_text 动态更新仍有效。
+    // [YN056 v12] 借鉴 AI Passport 宣传图:底部按键提示做成**亮色圆角胶囊**
+    // (黄底深蓝字),像"上下选择 / 确定打开"那种活泼标签,不再是灰色小字。
+    // 仍只占底部约 22px,返回同一 label,调用点动态 set_text 照常生效。
     const char *text = (action && action[0]) ? action : navigation;
-    lv_obj_t *line = ui_pixel_label(parent, text, font, UI_TEXT_DIM);
-    lv_obj_set_pos(line, 12, BSP_LCD_H - 20);
-    lv_obj_set_size(line, 216, 20);
+    lv_obj_t *line = ui_pixel_label(parent, text, font, 0x17324F);
+    lv_obj_set_pos(line, 12, BSP_LCD_H - 23);
+    lv_obj_set_size(line, 216, 19);
     lv_obj_set_style_text_align(line, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_opa(line, LV_OPA_80, 0);
+    lv_obj_set_style_text_opa(line, LV_OPA_COVER, 0);
+    // 胶囊背景:暖黄标签色,深蓝描边,圆角。文字垂直居中靠 pad 调整。
+    lv_obj_set_style_bg_color(line, lv_color_hex(ui_theme_is_light() ? 0xFFD75E : 0xF2C94C), 0);
+    lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(line, 9, 0);
+    lv_obj_set_style_pad_top(line, 1, 0);
+    lv_obj_set_style_pad_bottom(line, 1, 0);
+    lv_obj_set_style_border_width(line, 1, 0);
+    lv_obj_set_style_border_color(line, lv_color_hex(0xE0A93A), 0);
     lv_label_set_long_mode(line, LV_LABEL_LONG_MODE_DOTS);
     return line;
 }
@@ -392,6 +399,11 @@ lv_obj_t *ui_pixel_top_bar(lv_obj_t *parent)
     lv_obj_set_style_border_color(bar, lv_color_hex(UI_BORDER), 0);
     if (s_ui_theme == UI_THEME_NEON) {
         lv_obj_set_style_bg_color(bar, lv_color_hex(UI_BG), 0);
+    }
+    // [YN056 v12] 顶栏底部彩色装饰条(雾白蓝主题用品牌蓝),呼应宣传图
+    // 状态栏下方的彩色分隔线,让浅色界面更有层次、不像单色屏。
+    if (ui_theme_is_light()) {
+        block(bar, 0, 25, 240, 1, UI_ACCENT);
     }
     return bar;
 }
