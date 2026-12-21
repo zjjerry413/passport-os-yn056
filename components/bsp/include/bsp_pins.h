@@ -23,8 +23,9 @@
 #define BSP_LCD_PCLK_HZ      (40 * 1000 * 1000)
 // ST7789 SCK 空闲低、上升沿采样 → SPI mode 0。
 #define BSP_LCD_SPI_MODE     0
-// YN056 原厂固件用 ST7789;先按不反色,若画面负片改 1。
-#define BSP_LCD_INVERT_COLOR 0
+// YN056 原厂固件用 ST7789;实测面板极性与 INVOFF 相反(GRAM 浅色显示成负片),
+// 需开 INVON 才是正常颜色。2026-12-22 由 0 改 1 修复真机颜色取反问题。
+#define BSP_LCD_INVERT_COLOR 1
 // 方屏无需镜像/翻转。
 #define BSP_LCD_MIRROR_X     0
 #define BSP_LCD_MIRROR_Y     0
