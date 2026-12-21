@@ -27,7 +27,7 @@ namespace {
 
 constexpr char kTag[] = "power";
 // [YN056 port] 原版唤醒脚是 GPIO0(ADC 按键节点);YN056 唤醒脚固定为物理 BOOT=GPIO4。
-// 与"确定"语义解耦:确定键已改到最右 GPIO3,但开机唤醒仍用最左 BOOT 键。
+// v7: GPIO4 即中间"确定"键,确定与唤醒同键;左右导航键不动唤醒。
 constexpr gpio_num_t kWakePin = (gpio_num_t)BSP_WAKE_GPIO;
 constexpr uint16_t kButtonRanges[BSP_BTN_COUNT][2] = BSP_BTN_MV_TABLE;
 bool s_hold_hint;
