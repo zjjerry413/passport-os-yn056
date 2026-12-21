@@ -1,6 +1,7 @@
 #include "apps/home/home_upload.h"
 
 #include "apps/home/home_profile.h"
+#include "apps/custom_feeds.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include <esp_random.h>      // esp_fill_random():每次开启上传窗口换一个一次性 token
@@ -12,10 +13,12 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
+#include <cstdint>
 #include <cerrno>
 #include <climits>
 #include <atomic>
 #include <algorithm>
+#include <memory>
 #include <new>
 #include <string>
 #include "ssid_manager.h"
@@ -193,6 +196,93 @@ static esp_err_t handler_profile_post(httpd_req_t *req) {
     esp_err_t err = home_profile_set_text(&in);
     return send_json(req, err == ESP_OK ? 200 : 400,
                      err == ESP_OK ? "{\"ok\":true}" : "{\"error\":\"invalid\"}");
+}
+
+// 自定义电台 / 自定义播客:手机配网页面下发,存 NVS。
+static esp_err_t handler_custom_feeds_get(httpd_req_t *req) {
+    if (!token_ok(req)) return send_json(req, 401, "{\"error\":\"unauthorized\"}");
+    cJSON *root = cJSON_CreateObject();
+    if (!root) return send_json(req, 500, "{\"error\":\"oom\"}");
+    cJSON *radios = cJSON_AddArrayToObject(root, "radios");
+    CustomRadioEntry radio_items[kMaxCustomRadios] = {};
+    const std::size_t radio_count = custom_feeds_get_radios(radio_items, kMaxCustomRadios);
+    for (std::size_t i = 0; i < radio_count; ++i) {
+        cJSON *row = cJSON_CreateObject();
+        cJSON_AddStringToObject(row, "name", radio_items[i].name);
+        cJSON_AddStringToObject(row, "url", radio_items[i].url);
+        cJSON_AddItemToArray(radios, row);
+    }
+    cJSON *podcasts = cJSON_AddArrayToObject(root, "podcasts");
+    CustomPodcastEntry podcast_items[kMaxCustomPodcasts] = {};
+    const std::size_t podcast_count = custom_feeds_get_podcasts(podcast_items, kMaxCustomPodcasts);
+    for (std::size_t i = 0; i < podcast_count; ++i) {
+        cJSON *row = cJSON_CreateObject();
+        cJSON_AddStringToObject(row, "name", podcast_items[i].name);
+        cJSON_AddNumberToObject(row, "album", podcast_items[i].album_id);
+        cJSON_AddItemToArray(podcasts, row);
+    }
+    char *body = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!body) return send_json(req, 500, "{\"error\":\"oom\"}");
+    const esp_err_t err = send_json(req, 200, body);
+    free(body);
+    return err;
+}
+
+static esp_err_t handler_custom_feeds_post(httpd_req_t *req) {
+    if (!token_ok(req)) return send_json(req, 401, "{\"error\":\"unauthorized\"}");
+    const size_t len = static_cast<size_t>(req->content_len);
+    if (len == 0 || len > 16384) return send_json(req, 400, "{\"error\":\"bad size\"}");
+    std::unique_ptr<char[]> body(new (std::nothrow) char[len + 1]);
+    if (!body) return send_json(req, 500, "{\"error\":\"oom\"}");
+    int received = 0;
+    while (received < static_cast<int>(len)) {
+        int n = httpd_req_recv(req, body.get() + received, len - received);
+        if (n <= 0) return send_json(req, 400, "{\"error\":\"recv\"}");
+        received += n;
+    }
+    body[received] = '\0';
+    cJSON *root = cJSON_Parse(body.get());
+    if (!root) return send_json(req, 400, "{\"error\":\"json\"}");
+
+    CustomRadioEntry radios[kMaxCustomRadios] = {};
+    std::size_t radio_count = 0;
+    cJSON *radio_array = cJSON_GetObjectItemCaseSensitive(root, "radios");
+    if (cJSON_IsArray(radio_array)) {
+        cJSON *row = nullptr;
+        cJSON_ArrayForEach(row, radio_array) {
+            if (radio_count >= kMaxCustomRadios) break;
+            const cJSON *name = cJSON_GetObjectItemCaseSensitive(row, "name");
+            const cJSON *url = cJSON_GetObjectItemCaseSensitive(row, "url");
+            if (!cJSON_IsString(name) || !cJSON_IsString(url)) continue;
+            if (std::strlen(name->valuestring) >= sizeof(radios[0].name) ||
+                std::strlen(url->valuestring) >= sizeof(radios[0].url)) continue;
+            std::snprintf(radios[radio_count].name, sizeof(radios[0].name), "%s", name->valuestring);
+            std::snprintf(radios[radio_count].url, sizeof(radios[0].url), "%s", url->valuestring);
+            ++radio_count;
+        }
+    }
+    CustomPodcastEntry podcasts[kMaxCustomPodcasts] = {};
+    std::size_t podcast_count = 0;
+    cJSON *podcast_array = cJSON_GetObjectItemCaseSensitive(root, "podcasts");
+    if (cJSON_IsArray(podcast_array)) {
+        cJSON *row = nullptr;
+        cJSON_ArrayForEach(row, podcast_array) {
+            if (podcast_count >= kMaxCustomPodcasts) break;
+            const cJSON *name = cJSON_GetObjectItemCaseSensitive(row, "name");
+            const cJSON *album = cJSON_GetObjectItemCaseSensitive(row, "album");
+            if (!cJSON_IsString(name) || !cJSON_IsNumber(album)) continue;
+            if (std::strlen(name->valuestring) >= sizeof(podcasts[0].name)) continue;
+            if (album->valuedouble < 1 || album->valuedouble > UINT32_MAX) continue;
+            std::snprintf(podcasts[podcast_count].name, sizeof(podcasts[0].name), "%s", name->valuestring);
+            podcasts[podcast_count].album_id = static_cast<uint32_t>(album->valuedouble);
+            ++podcast_count;
+        }
+    }
+    cJSON_Delete(root);
+    const bool ok = custom_feeds_set_radios(radios, radio_count) &&
+                    custom_feeds_set_podcasts(podcasts, podcast_count);
+    return send_json(req, ok ? 200 : 400, ok ? "{\"ok\":true}" : "{\"error\":\"save failed\"}");
 }
 
 static esp_err_t send_muse_config(httpd_req_t *req) {
@@ -594,6 +684,8 @@ esp_err_t home_upload_start(void) {
     const httpd_uri_t cities_uri = {"/api/cities", HTTP_GET, handler_cities, NULL};
     const httpd_uri_t profile_get = {"/api/profile", HTTP_GET, handler_profile_get, NULL};
     const httpd_uri_t profile_post = {"/api/profile", HTTP_POST, handler_profile_post, NULL};
+    const httpd_uri_t custom_feeds_get = {"/api/custom_feeds", HTTP_GET, handler_custom_feeds_get, NULL};
+    const httpd_uri_t custom_feeds_post = {"/api/custom_feeds", HTTP_POST, handler_custom_feeds_post, NULL};
     const httpd_uri_t avatar_post = {"/api/avatar", HTTP_POST, handler_avatar_post, NULL};
     const httpd_uri_t avatar_get = {"/api/avatar", HTTP_GET, handler_avatar_get, NULL};
     const httpd_uri_t share_post = {"/api/share", HTTP_POST, handler_share_post, NULL};
@@ -611,7 +703,9 @@ esp_err_t home_upload_start(void) {
     // 注册失败时页面直接 404 且日志里一行痕迹都没有。
     struct { const httpd_uri_t *uri; const char *name; } routes[] = {
         {&index_uri, "/"}, {&cities_uri, "GET /api/cities"}, {&profile_get, "GET /api/profile"},
-        {&profile_post, "POST /api/profile"}, {&avatar_post, "POST /api/avatar"}, {&avatar_get, "GET /api/avatar"},
+        {&profile_post, "POST /api/profile"},
+        {&custom_feeds_get, "GET /api/custom_feeds"}, {&custom_feeds_post, "POST /api/custom_feeds"},
+        {&avatar_post, "POST /api/avatar"}, {&avatar_get, "GET /api/avatar"},
         {&share_post, "POST /api/share"},
         {&share_get, "GET /api/share"}, {&cards_get, "GET /api/cards"}, {&cards_post, "POST /api/cards"},
         {&setup_uri, "GET /api/setup"}, {&networks_uri, "GET /api/networks"},

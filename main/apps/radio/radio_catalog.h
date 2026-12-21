@@ -49,3 +49,32 @@ std::size_t radio_catalog_discover_location(const RadioLocation &preferred,
                                            RadioLocation *location,
                                            RadioCatalogCancelled cancelled = nullptr,
                                            const char *voice_station = nullptr);
+
+// ---- On-device region browser -------------------------------------------
+// A browsable region entry. Selecting a group drills into its children;
+// selecting a leaf yields a location that can be queried for stations.
+enum RadioRegionAction : uint8_t {
+    kRegionActionNone = 0,
+    kRegionActionLocation = 1,  // leaf: query city/region/country_code
+};
+struct RadioRegion {
+    char label[24];        // Chinese display name
+    char city[48];         // leaf: city name (Chinese) for the directory query
+    char region[48];       // leaf: province name (Chinese)
+    char country_code[4];  // leaf: CN/HK/MO/TW or a foreign code
+    uint8_t action;        // RadioRegionAction
+};
+
+constexpr std::size_t kRadioForeignCountries = 8;
+extern const RadioRegion kRadioForeignRegions[kRadioForeignCountries];
+
+// Province list (34 province-level entries). Writes up to `capacity` entries
+// into `out`; returns the number written.
+std::size_t radio_catalog_provinces(RadioRegion *out, std::size_t capacity);
+// Cities of a province (Chinese name). Writes up to `capacity`; returns count.
+std::size_t radio_catalog_cities(const char *province, RadioRegion *out, std::size_t capacity);
+
+// Loads the curated CCTV TV-audio preset catalog (no network).
+std::size_t radio_catalog_tv_audio(RadioStation *stations, std::size_t capacity);
+// Loads user-defined custom radio stations from NVS (no network).
+std::size_t radio_catalog_custom(RadioStation *stations, std::size_t capacity);

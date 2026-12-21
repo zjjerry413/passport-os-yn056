@@ -28,7 +28,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--green);background:#ff
 input::placeholder,textarea::placeholder{color:#606861;opacity:1}textarea{resize:vertical}
 select{padding-right:36px;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2368707a' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px}.row label{margin:0}
-.pair{display:grid;grid-template-columns:2fr 3fr;gap:8px}.pair.even{grid-template-columns:1fr 1fr}.pair.proxy{grid-template-columns:minmax(0,1fr) 84px}.pair.proxy input{min-width:0}.proxy-settings{padding-top:2px}.stack>*+*{margin-top:7px}
+.pair{display:grid;grid-template-columns:2fr 3fr;gap:8px}.pair.even{grid-template-columns:1fr 1fr}
+.custom-feed-row{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 30px;align-items:center;margin-bottom:7px}.custom-feed-row input{min-width:0}.custom-feed-row .text-button{padding:0;width:30px;min-height:30px;font-size:18px;line-height:1}.pair.proxy{grid-template-columns:minmax(0,1fr) 84px}.pair.proxy input{min-width:0}.proxy-settings{padding-top:2px}.stack>*+*{margin-top:7px}
 button{font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}button:disabled{cursor:default;opacity:.52}
 .primary,.secondary{display:block;width:100%;min-height:46px;padding:10px 16px;border:0;border-radius:12px;font-weight:650;font-size:15px}
 .primary{background:var(--green);color:#fff;box-shadow:0 4px 12px rgba(22,101,73,.18)}.primary:active{background:var(--green-dark)}
@@ -134,6 +135,17 @@ input::file-selector-button{min-height:34px;border:0;background:var(--green);col
 <button id="retryCities" type="button" class="text-button" hidden>重新加载城市</button>
 </div>
 
+<details id="customFeedsSection" class="group"><summary><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>自定义电台与播客<small>最多各 8 个</small></summary><div class="detail-body">
+<p class="help">在这里填写你自己的直播流地址和喜马拉雅专辑 ID，保存后设备“收音机 → 自定义电台”和“播客 → 我的订阅”即可收听。留空的行会被忽略。</p>
+<div class="field"><label>自定义电台<span class="optional">名称 + 直播流地址（m3u8 / mp3）</span></label>
+<div id="customRadioRows"></div>
+<button id="addCustomRadio" type="button" class="secondary" data-role="add-row">+ 添加电台</button></div>
+<div class="field"><label>自定义播客<span class="optional">名称 + 喜马拉雅专辑 ID（数字）</span></label>
+<div id="customPodcastRows"></div>
+<button id="addCustomPodcast" type="button" class="secondary" data-role="add-row">+ 添加播客</button></div>
+<p id="customFeedsStatus" class="status" role="status" aria-live="polite"></p>
+</div></details>
+
 <div class="group">
 <details id="portraitSection"><summary><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.2-7 8-7s7 2.5 8 7"/></svg></span>首页人像<small id="avatarState">可稍后上传</small></summary><div class="detail-body">
 <div class="file-pick"><label for="file">选择一张清晰的人像</label><input type="file" id="file" name="portrait" accept="image/*" aria-describedby="avatarPickerHelp"></div>
@@ -200,6 +212,47 @@ let scanTimer=null,scanRound=0,scanning=false;
 let cities=[],loadedProfile={},cityCatalogLoaded=false;
 let locatedProfile=null,locationRequest=null,locationTimer=null,locationGeneration=0;
 const foreignNames={US:'美国',GB:'英国',JP:'日本',KR:'韩国',FR:'法国',DE:'德国',CA:'加拿大',AU:'澳大利亚',SG:'新加坡',IT:'意大利',ES:'西班牙',RU:'俄罗斯',IN:'印度',BR:'巴西',NL:'荷兰',SE:'瑞典',CH:'瑞士',BE:'比利时',AT:'奥地利',MX:'墨西哥'};
+// ---- 自定义电台 / 播客 动态行 ----
+const kMaxCustomRadio=8,kMaxCustomPodcast=8;
+function customRow(kind,data){
+ data=data||{};const wrap=document.createElement('div');wrap.className='pair custom-feed-row';
+ const name=document.createElement('input');name.type='text';name.maxLength=kind==='radio'?16:16;
+ name.placeholder=kind==='radio'?'电台名称':'播客名称';name.value=data.name||'';name.setAttribute('aria-label',kind==='radio'?'电台名称':'播客名称');
+ const val=document.createElement('input');val.type=kind==='radio'?'url':'text';
+ if(kind==='radio'){val.maxLength=255;val.placeholder='http(s)://… 直播流地址';val.inputMode='url'}
+ else{val.maxLength=10;val.inputMode='numeric';val.placeholder='专辑 ID（数字）'}
+ val.value=kind==='radio'?(data.url||''):(data.album!=null?String(data.album):'');val.setAttribute('aria-label',kind==='radio'?'直播流地址':'专辑ID');
+ const del=document.createElement('button');del.type='button';del.className='text-button';del.textContent='×';del.title='删除';
+ del.onclick=()=>wrap.remove();wrap.append(name,val,del);wrap.dataset.kind=kind;return wrap;
+}
+function addCustomRow(kind,data,max){
+ const host=$(kind==='radio'?'customRadioRows':'customPodcastRows');
+ if(host.children.length>=max)return;host.appendChild(customRow(kind,data));
+}
+function customFeedsPayload(){
+ const radios=[],podcasts=[];
+ for(const row of $('customRadioRows').children){
+  const name=row.children[0].value.trim(),url=row.children[1].value.trim();
+  if(name&&url)radios.push({name,url});
+ }
+ for(const row of $('customPodcastRows').children){
+  const name=row.children[0].value.trim(),album=row.children[1].value.trim();
+  if(name&&/^\d+$/.test(album))podcasts.push({name,album:Number(album)});
+ }
+ return {radios,podcasts};
+}
+async function loadCustomFeeds(){
+ try{
+  const j=await api('/api/custom_feeds');
+  $('customRadioRows').replaceChildren();$('customPodcastRows').replaceChildren();
+  (j.radios||[]).slice(0,kMaxCustomRadio).forEach(r=>addCustomRow('radio',r,kMaxCustomRadio));
+  (j.podcasts||[]).slice(0,kMaxCustomPodcast).forEach(p=>addCustomRow('podcast',p,kMaxCustomPodcast));
+  if(!$('customRadioRows').children.length)addCustomRow('radio',null,kMaxCustomRadio);
+  if(!$('customPodcastRows').children.length)addCustomRow('podcast',null,kMaxCustomPodcast);
+ }catch(e){say('customFeedsStatus','自定义列表读取失败，可稍后重试。',true)}
+}
+$('addCustomRadio').onclick=()=>addCustomRow('radio',null,kMaxCustomRadio);
+$('addCustomPodcast').onclick=()=>addCustomRow('podcast',null,kMaxCustomPodcast);
 function isForeign(){return $('country').value!=='CN'}
 function applyCountry(){const f=isForeign();$('cnCityFields').hidden=f;$('foreignCityFields').hidden=!f;if(f)cancelLocation()}
 $('country').onchange=applyCountry;
@@ -616,7 +669,7 @@ async function shareBlob(){
  }
  throw new Error('名片图片过于复杂，压缩后仍较大，请换一张图片。');
 }
-async function save(){if(imageLoading||cardBusy){say('saveStatus','图片还在读取，请稍等。',true);return}if(!verified&&!hasSaved){step(1);say('networkStatus','请先连接 Wi-Fi。',true);return}let selected;try{selected=selectedCityProfile()}catch(e){say('saveStatus',e.message,true);return}const profile={name:$('name').value,signature:$('sig').value,address:loadedProfile.address||'',...selected};for(const [key,max] of [['name',31],['signature',95],['address',127],['city',47],['region',31],['radio_city',47],['lat',15],['lon',15]])if(bytes(profile[key])>max){say('saveStatus','有一项内容过长，请缩短后再保存。',true);return}$('save').disabled=true;$('back').disabled=true;try{renderCards();if(pendingMuseConfig()){say('saveStatus','正在保存 Muse 配置…');await saveMuseConfig(true)}say('saveStatus','正在保存个人资料…');await api('/api/profile',profile);if(portrait){say('saveStatus','正在保存人像…');await api('/api/avatar',portraitPacked())}await saveCards();say('saveStatus','正在完成设置…');await api('/api/finish',{});$('doneName').textContent=profile.name||'AI 护照';$('doneSummary').textContent='个人资料'+(portrait?'、人像':'')+(cards.length?'、'+cards.length+' 张彩色名片':'')+'已保存';step(3)}catch(e){
+async function save(){if(imageLoading||cardBusy){say('saveStatus','图片还在读取，请稍等。',true);return}if(!verified&&!hasSaved){step(1);say('networkStatus','请先连接 Wi-Fi。',true);return}let selected;try{selected=selectedCityProfile()}catch(e){say('saveStatus',e.message,true);return}const profile={name:$('name').value,signature:$('sig').value,address:loadedProfile.address||'',...selected};for(const [key,max] of [['name',31],['signature',95],['address',127],['city',47],['region',31],['radio_city',47],['lat',15],['lon',15]])if(bytes(profile[key])>max){say('saveStatus','有一项内容过长，请缩短后再保存。',true);return}$('save').disabled=true;$('back').disabled=true;try{renderCards();if(pendingMuseConfig()){say('saveStatus','正在保存 Muse 配置…');await saveMuseConfig(true)}say('saveStatus','正在保存个人资料…');await api('/api/profile',profile);say('saveStatus','正在保存自定义电台与播客…');await api('/api/custom_feeds',customFeedsPayload());if(portrait){say('saveStatus','正在保存人像…');await api('/api/avatar',portraitPacked())}await saveCards();say('saveStatus','正在完成设置…');await api('/api/finish',{});$('doneName').textContent=profile.name||'AI 护照';$('doneSummary').textContent='个人资料'+(portrait?'、人像':'')+(cards.length?'、'+cards.length+' 张彩色名片':'')+'已保存';step(3)}catch(e){
  const message=e.path==='/api/finish'&&!e.code
   ? '未收到完成确认。如果设备已回到首页，请查看资料。如果仍在手机设置页，请重连设备热点后再保存。'
   : e.message+' 尚未完成的内容可再次保存。';
@@ -635,6 +688,7 @@ async function load(){
    portraitStyles=profile.portrait_styles.filter(style=>style&&Number.isInteger(style.id)&&style.id>=0&&style.id<16&&typeof style.label==='string'&&style.label&&Array.isArray(style.palette)&&style.palette.length===4&&style.palette.every(Number.isInteger));
   }
   renderPortraitStyles();setPortraitStyle(portraitStyle);restoreCity(profile);
+  await loadCustomFeeds();
   $('avatarState').textContent=profile.avatar?'已有，可替换':'可稍后上传';await loadCards();
   verified=false;hasSaved=state.saved_network;
   $('reuse').hidden=!hasSaved;$('keepSaved').hidden=!hasSaved;$('savedField').hidden=!hasSaved;

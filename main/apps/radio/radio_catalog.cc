@@ -1,6 +1,7 @@
 #include "radio_catalog.h"
 #include "radio_presets.h"
 #include "radio_json_stream.h"
+#include "apps/custom_feeds.h"
 #include "esp_random.h"
 #include <netdb.h>
 #include <arpa/inet.h>
@@ -614,6 +615,78 @@ struct CatalogCache {
 RTC_NOINIT_ATTR CatalogCache s_catalog_cache;
 #endif
 } // namespace
+
+// ---- On-device region browser -------------------------------------------
+const RadioRegion kRadioForeignRegions[kRadioForeignCountries] = {
+    {"美国", "美国", "", "US", kRegionActionLocation},
+    {"英国", "英国", "", "GB", kRegionActionLocation},
+    {"日本", "日本", "", "JP", kRegionActionLocation},
+    {"韩国", "韩国", "", "KR", kRegionActionLocation},
+    {"法国", "法国", "", "FR", kRegionActionLocation},
+    {"德国", "德国", "", "DE", kRegionActionLocation},
+    {"加拿大", "加拿大", "", "CA", kRegionActionLocation},
+    {"澳大利亚", "澳大利亚", "", "AU", kRegionActionLocation},
+};
+
+std::size_t radio_catalog_provinces(RadioRegion *out, std::size_t capacity) {
+    if (!out) return 0;
+    std::size_t count = 0;
+    for (const auto &p : kProvinces) {
+        if (count >= capacity) break;
+        RadioRegion &row = out[count++];
+        row = {};
+        copy_text(row.label, sizeof(row.label), p.chinese);
+        copy_text(row.region, sizeof(row.region), p.chinese);
+        const char *cc = !std::strcmp(p.chinese, "香港") ? "HK" :
+                         !std::strcmp(p.chinese, "澳门") ? "MO" :
+                         !std::strcmp(p.chinese, "台湾") ? "TW" : "CN";
+        copy_text(row.country_code, sizeof(row.country_code), cc);
+        row.action = kRegionActionLocation;  // selecting a province lists its cities
+    }
+    return count;
+}
+
+std::size_t radio_catalog_cities(const char *province, RadioRegion *out, std::size_t capacity) {
+    if (!out || !province || !province[0]) return 0;
+    const Province *p = find_province(province);
+    if (!p) return 0;
+    std::size_t count = 0;
+    for (const auto &c : kChineseCities) {
+        if (std::strcmp(c.province, p->chinese)) continue;
+        if (count >= capacity) break;
+        RadioRegion &row = out[count++];
+        row = {};
+        copy_text(row.label, sizeof(row.label), c.chinese);
+        copy_text(row.city, sizeof(row.city), c.chinese);
+        copy_text(row.region, sizeof(row.region), p->chinese);
+        const char *cc = !std::strcmp(p->chinese, "香港") ? "HK" :
+                         !std::strcmp(p->chinese, "澳门") ? "MO" :
+                         !std::strcmp(p->chinese, "台湾") ? "TW" : "CN";
+        copy_text(row.country_code, sizeof(row.country_code), cc);
+        row.action = kRegionActionLocation;
+    }
+    return count;
+}
+
+std::size_t radio_catalog_tv_audio(RadioStation *stations, std::size_t capacity) {
+    if (!stations) return 0;
+    std::size_t count = 0;
+    for (const auto &preset : kTvAudioStations) {
+        if (count >= capacity) break;
+        stations[count++] = preset;
+    }
+    return count;
+}
+
+std::size_t radio_catalog_custom(RadioStation *stations, std::size_t capacity) {
+    if (!stations) return 0;
+#ifdef ESP_PLATFORM
+    return custom_feeds_load_radio(stations, capacity);
+#else
+    (void)capacity;
+    return 0;
+#endif
+}
 
 std::size_t radio_catalog_discover(RadioStation *stations, std::size_t capacity,
                                   RadioLocation *location, RadioCatalogCancelled stop) {

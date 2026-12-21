@@ -30,6 +30,7 @@ idf_component_register(
         "device_control.cc"
         "device_control_mcp.cc"
         "voice_intent.cc"
+        "apps/custom_feeds.cc"
         "apps/lists/list_service.cc"
         "apps/lists/list_mcp.cc"
         "apps/lists/app_lists.cc"

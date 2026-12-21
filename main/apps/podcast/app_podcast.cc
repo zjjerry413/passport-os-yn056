@@ -1,5 +1,6 @@
 #include "podcast_catalog.h"
 #include "episode_bookmark.h"
+#include "apps/custom_feeds.h"
 #include "apps/podcast/media_visuals.h"
 #include "apps/app_base.h"
 #include "apps/radio/radio_player.h"
@@ -30,9 +31,9 @@ namespace podcast {
 namespace {
 
 enum class View { Menu, Programs, Episodes, Player };
-enum class Feed : uint8_t { Hot, Recommended, Business, Story, Crosstalk, Search, Resume };
+enum class Feed : uint8_t { Hot, Recommended, Business, Story, Crosstalk, Custom, Search, Resume };
 
-constexpr std::size_t kMenuChannels = 5;
+constexpr std::size_t kMenuChannels = 6;
 constexpr std::size_t kListSlots = 3;
 
 struct Bookmark {
@@ -54,6 +55,7 @@ struct Request {
     uint32_t retry_episode = 0;
     unsigned page = 1;
     Discovery discovery = Discovery::Hot;
+    bool custom_list = false;
     char query[voice_intent::kNameBytes]{};
     Page result{};
     ProgramList programs{};
@@ -270,8 +272,23 @@ void save_progress(Session &v, EpisodePlayback playback) {
 
 void fetch_task(void *arg) {
     auto &job = *static_cast<Request *>(arg);
-    job.ok = job.program ? fetch_page(job.program, job.page, job.cancel, job.result)
-                         : discover(job.discovery, job.query, job.cancel, job.programs);
+    if (job.custom_list) {
+        // 我的订阅:直接从 NVS 读取用户配置的专辑,不访问网络。
+        CustomPodcastEntry entries[kMaxCustomPodcasts] = {};
+        const std::size_t count = custom_feeds_get_podcasts(entries, kMaxCustomPodcasts);
+        job.programs = {};
+        for (std::size_t i = 0; i < count && job.programs.count < kDiscoveryLimit; ++i) {
+            if (!entries[i].name[0] || !entries[i].album_id) continue;
+            auto &item = job.programs.items[job.programs.count++];
+            item = {};
+            item.id = entries[i].album_id;
+            std::snprintf(item.title, sizeof(item.title), "%s", entries[i].name);
+        }
+        job.ok = true;
+    } else {
+        job.ok = job.program ? fetch_page(job.program, job.page, job.cancel, job.result)
+                             : discover(job.discovery, job.query, job.cancel, job.programs);
+    }
     job.done.store(true, std::memory_order_release);
     vTaskDelete(nullptr);
 }
@@ -281,7 +298,9 @@ void play(Session &v);
 bool fetch(Session &v, unsigned page = 1, uint32_t retry_episode = 0) {
     if (request) return false;
     v.waiting = {};
-    if (!WifiManager::GetInstance().IsConnected()) {
+    // "我的订阅"列表来自本机 NVS,无需联网;单集播放仍需 Wi-Fi。
+    const bool local_custom = v.view == View::Programs && v.feed == Feed::Custom;
+    if (!local_custom && !WifiManager::GetInstance().IsConnected()) {
         v.waiting = {(v.view == View::Episodes || retry_episode) ? WifiAction::Episodes : WifiAction::Catalog, page, retry_episode};
         v.message = PASSPORT_TR("等待 Wi-Fi 连接", "等待 Wi-Fi 連線");
         return true;
@@ -293,13 +312,17 @@ bool fetch(Session &v, unsigned page = 1, uint32_t retry_episode = 0) {
             request->page = page;
             request->retry_episode = retry_episode;
         } else {
-            switch (v.feed) {
-                case Feed::Hot: request->discovery = Discovery::Hot; break;
-                case Feed::Recommended: request->discovery = Discovery::Recommended; break;
-                case Feed::Business: request->discovery = Discovery::Business; break;
-                case Feed::Story: request->discovery = Discovery::Story; break;
-                case Feed::Crosstalk: request->discovery = Discovery::Crosstalk; break;
-                default: request->discovery = Discovery::Search; break;
+            if (v.feed == Feed::Custom) {
+                request->custom_list = true;
+            } else {
+                switch (v.feed) {
+                    case Feed::Hot: request->discovery = Discovery::Hot; break;
+                    case Feed::Recommended: request->discovery = Discovery::Recommended; break;
+                    case Feed::Business: request->discovery = Discovery::Business; break;
+                    case Feed::Story: request->discovery = Discovery::Story; break;
+                    case Feed::Crosstalk: request->discovery = Discovery::Crosstalk; break;
+                    default: request->discovery = Discovery::Search; break;
+                }
             }
             std::memcpy(request->query, v.query, sizeof(request->query));
         }
@@ -346,7 +369,7 @@ void open_resume(Session &v) {
 }
 
 unsigned menu_count(const Session &v) {
-    return v.recent.program ? 6u : 5u;
+    return v.recent.program ? kMenuChannels + 1u : kMenuChannels;
 }
 
 Feed menu_feed(const Session &v, unsigned index) {
@@ -356,6 +379,7 @@ Feed menu_feed(const Session &v, unsigned index) {
         case 1: return Feed::Recommended;
         case 2: return Feed::Business;
         case 3: return Feed::Story;
+        case 4: return Feed::Custom;
         default: return Feed::Crosstalk;
     }
 }
@@ -513,6 +537,7 @@ std::string feed_heading(const Session &v) {
         case Feed::Business: return PASSPORT_TR("商业资讯", "商業資訊");
         case Feed::Story: return "故事人文";
         case Feed::Crosstalk: return PASSPORT_TR("相声评书", "相聲評書");
+        case Feed::Custom: return PASSPORT_TR("我的订阅", "我的訂閱");
         case Feed::Resume: return PASSPORT_TR("继续收听", "繼續收聽");
         case Feed::Search: return shown(v.query);
     }
@@ -549,6 +574,7 @@ void draw_menu_channel(lv_event_t *event) {
         media_visuals::kIconSpark,
         media_visuals::kIconChart,
         media_visuals::kIconMic,
+        media_visuals::kIconShelf,
         media_visuals::kIconFan,
     };
     const bool studio = ui_theme_is_studio();
@@ -557,11 +583,12 @@ void draw_menu_channel(lv_event_t *event) {
         studio ? UI_SECONDARY : UI_ACCENT,
         UI_SUCCESS,
         studio ? UI_TERTIARY : UI_ACCENT,
+        UI_SUCCESS,
         UI_WARNING,
     };
     pixel_scene::Ink ink(event);
     if (menu_row_active[idx]) {
-        media_visuals::draw_active_bar(ink, 22, studio ? UI_WARNING : UI_ACCENT);
+        media_visuals::draw_active_bar(ink, 20, studio ? UI_WARNING : UI_ACCENT);
     }
     media_visuals::draw_bitmap(ink, 10, 8, kChannelIcons[idx], colors[idx], 1);
 }
@@ -678,10 +705,10 @@ void refresh() {
         }
 
         static constexpr const char *kChannelTitles[kMenuChannels]{
-            PASSPORT_TR("热门播客", "熱門 Podcast"), PASSPORT_TR("今日主题", "今日主題"), PASSPORT_TR("商业资讯", "商業資訊"), "故事人文", PASSPORT_TR("相声评书", "相聲評書"),
+            PASSPORT_TR("热门播客", "熱門 Podcast"), PASSPORT_TR("今日主题", "今日主題"), PASSPORT_TR("商业资讯", "商業資訊"), "故事人文", PASSPORT_TR("我的订阅", "我的訂閱"), PASSPORT_TR("相声评书", "相聲評書"),
         };
         const char *const kChannelTags[kMenuChannels]{
-            PASSPORT_TR("精选热榜", "精選熱榜"), recommended_theme_name(), PASSPORT_TR("财经洞察", "財經洞察"), PASSPORT_TR("纪实叙事", "紀實敘事"), PASSPORT_TR("传统曲艺", "傳統曲藝"),
+            PASSPORT_TR("精选热榜", "精選熱榜"), recommended_theme_name(), PASSPORT_TR("财经洞察", "財經洞察"), PASSPORT_TR("纪实叙事", "紀實敘事"), PASSPORT_TR("自定义", "自訂"), PASSPORT_TR("传统曲艺", "傳統曲藝"),
         };
         for (std::size_t i = 0; i < kMenuChannels; ++i) {
             const unsigned focus_idx = has_resume ? static_cast<unsigned>(i + 1) : static_cast<unsigned>(i);
@@ -1014,39 +1041,39 @@ void build_ui() {
     menu_hero_active = false;
     for (bool &a : menu_row_active) a = false;
 
-    // [YN056] 5 个分类行原来 112..264,后两行被底部胶囊压住或整行跑出屏幕;
-    // 压缩 hero 与行高,让 5 行全部落在 102..216 的可见区。
-    menu_hero = make_box(menu_group, 12, 50, 216, 48, UI_SURFACE);
+    // [YN056] 6 个分类行(含"我的订阅")必须全部落在底部胶囊(y217)之上。
+    // hero 压到 48..88,行从 90 起每行 20px:90..210,留 6px 余量。
+    menu_hero = make_box(menu_group, 12, 48, 216, 40, UI_SURFACE);
     lv_obj_set_style_border_width(menu_hero, 1, 0);
     lv_obj_set_style_border_color(menu_hero, lv_color_hex(UI_BORDER), 0);
     if (studio) lv_obj_set_style_radius(menu_hero, 8, 0);
     lv_obj_add_event_cb(menu_hero, draw_menu_hero, LV_EVENT_DRAW_MAIN_END, nullptr);
     menu_hero_tag = ui_pixel_label(menu_hero, "", &buddy_font_16, UI_ACCENT);
-    lv_obj_set_pos(menu_hero_tag, 46, 5);
-    lv_obj_set_size(menu_hero_tag, 38, 20);
+    lv_obj_set_pos(menu_hero_tag, 46, 2);
+    lv_obj_set_size(menu_hero_tag, 38, 18);
     menu_hero_title = ui_pixel_label(menu_hero, "", &buddy_font_16, UI_TEXT);
-    lv_obj_set_pos(menu_hero_title, 86, 5);
-    lv_obj_set_size(menu_hero_title, 120, 20);
+    lv_obj_set_pos(menu_hero_title, 86, 2);
+    lv_obj_set_size(menu_hero_title, 120, 18);
     lv_label_set_long_mode(menu_hero_title, LV_LABEL_LONG_DOT);
     menu_hero_sub = ui_pixel_label(menu_hero, "", &buddy_font_16, UI_TEXT_DIM);
-    lv_obj_set_pos(menu_hero_sub, 46, 26);
-    lv_obj_set_size(menu_hero_sub, 160, 20);
+    lv_obj_set_pos(menu_hero_sub, 46, 20);
+    lv_obj_set_size(menu_hero_sub, 160, 18);
     lv_label_set_long_mode(menu_hero_sub, LV_LABEL_LONG_DOT);
 
     for (std::size_t i = 0; i < kMenuChannels; ++i) {
-        const int y = 102 + static_cast<int>(i) * 23;
-        menu_rows[i] = make_box(menu_group, 12, y, 216, 22, UI_SURFACE);
+        const int y = 90 + static_cast<int>(i) * 20;
+        menu_rows[i] = make_box(menu_group, 12, y, 216, 20, UI_SURFACE);
         lv_obj_set_style_border_width(menu_rows[i], 1, 0);
         lv_obj_set_style_border_color(menu_rows[i], lv_color_hex(UI_BORDER), 0);
         if (studio) lv_obj_set_style_radius(menu_rows[i], 6, 0);
         lv_obj_add_event_cb(menu_rows[i], draw_menu_channel, LV_EVENT_DRAW_MAIN_END,
                             reinterpret_cast<void *>(static_cast<uintptr_t>(i)));
         menu_labels[i] = ui_pixel_label(menu_rows[i], "", &buddy_font_16, UI_TEXT_DIM);
-        lv_obj_set_pos(menu_labels[i], 28, 1);
+        lv_obj_set_pos(menu_labels[i], 28, 0);
         lv_obj_set_size(menu_labels[i], 110, 20);
         lv_label_set_long_mode(menu_labels[i], LV_LABEL_LONG_DOT);
         menu_tags[i] = ui_pixel_label(menu_rows[i], "", &buddy_font_16, UI_TEXT_DIM);
-        lv_obj_set_pos(menu_tags[i], 140, 1);
+        lv_obj_set_pos(menu_tags[i], 140, 0);
         lv_obj_set_size(menu_tags[i], 66, 20);
         lv_obj_set_style_text_align(menu_tags[i], LV_TEXT_ALIGN_RIGHT, 0);
         lv_label_set_long_mode(menu_tags[i], LV_LABEL_LONG_DOT);

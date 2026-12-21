@@ -1,6 +1,7 @@
 #pragma once
 
 #include "radio_player.h"
+#include "radio_catalog.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -16,6 +17,7 @@ struct WifiNetworkView {
 enum class RadioSettingsPage {
     Menu,
     Volume,
+    Region,
     City,
     SleepTimer,
     Display,
@@ -48,6 +50,11 @@ void radio_ui_set_playback(RadioPlaybackState state, const char *detail = nullpt
 void radio_ui_set_audio_levels(const uint8_t *levels, std::size_t count);
 void radio_ui_show_settings(RadioSettingsPage page, std::size_t selected,
                             uint8_t volume);
+// Paged region browser (provinces / cities / countries / custom). `first` is
+// the index of the first row shown; up to `kRegionVisibleRows` are drawn.
+void radio_ui_show_region(const char *title, const RadioRegion *regions,
+                          std::size_t count, std::size_t selected,
+                          std::size_t first, bool has_prev, bool has_next);
 void radio_ui_show_saved_wifi(const char *const *ssids, std::size_t count,
                               std::size_t selected);
 void radio_ui_show_wifi_action(const char *ssid, std::size_t selected);

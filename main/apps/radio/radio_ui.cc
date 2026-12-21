@@ -53,6 +53,7 @@ constexpr int kDialNeedleWidth = 3;
 constexpr int kDialNeedleHome = (kDialTrackLeft + kDialTrackRight) / 2;
 constexpr std::size_t kMeterCount = 18;
 constexpr std::size_t kWifiVisibleRows = 6;
+constexpr std::size_t kRegionVisibleRows = 8;
 constexpr std::size_t kWifiMaxKeys = 35;
 constexpr uint16_t kVideoWidth = 240;
 constexpr uint16_t kVideoHeight = 320;
@@ -888,8 +889,10 @@ void build_settings(RadioSettingsPage page, std::size_t selected, uint8_t volume
     // [YN056] Square 240 screen: the region list has 9 rows. Fit all of them
     // above the bottom capsule (starts y=217) with room to spare.
     const int first_y = city_rows ? 26 : (extra_compact ? 39 : (compact ? 45 : 70));
-    const int row_height = city_rows ? 19 : (extra_compact ? 29 : (compact ? 32 : 42));
-    const int row_gap = city_rows ? 21 : (extra_compact ? 34 : (compact ? 38 : 55));
+    // 字体行高 20px:行框至少 20px、文字起点 y=0 才能垂直居中,
+    // 否则 16px 字从 y=5 开始会溢出被下一行框盖住一半。
+    const int row_height = city_rows ? 20 : (extra_compact ? 29 : (compact ? 32 : 42));
+    const int row_gap = city_rows ? 22 : (extra_compact ? 34 : (compact ? 38 : 55));
     s_settings_row_count = item_count;
     if (s_settings_selected >= item_count) s_settings_selected = 0;
 
@@ -900,7 +903,7 @@ void build_settings(RadioSettingsPage page, std::size_t selected, uint8_t volume
         const int y = first_y + static_cast<int>(i) * row_gap;
         s_settings_rows[i] = make_box(s_screen, 24, y, 192, row_height, kPanel, 7);
         s_settings_labels[i] = make_label(s_settings_rows[i], items[i], 0,
-                                          city_rows ? 5 :
+                                          city_rows ? 0 :
                                           extra_compact ? 5 : (compact ? 7 : 12),
                                           192, kText);
         set_centered(s_settings_labels[i]);
@@ -908,6 +911,50 @@ void build_settings(RadioSettingsPage page, std::size_t selected, uint8_t volume
     apply_settings_selection();
     make_taskbar(s_screen);
     lv_obj_t *hint = make_label(s_screen, hint_text, 12, 216, 216, UI_TEXT);
+    set_centered(hint);
+}
+
+void build_region(const char *title, const RadioRegion *regions,
+                  std::size_t count, std::size_t selected,
+                  std::size_t first, bool has_prev, bool has_next) {
+    reset_transient_objects(Page::Settings);
+    s_settings_page = RadioSettingsPage::Region;
+    s_settings_selected = selected;
+    s_settings_row_count = 0;
+
+    // 标题居中，页码/翻页指示放在标题右侧下方，避免与行重叠。
+    lv_obj_t *title_label = make_label(s_screen, title, 12, 8, 216, kText,
+                                       &buddy_font_16);
+    set_centered(title_label);
+    char page_text[32] = {};
+    if (has_prev || has_next) {
+        std::snprintf(page_text, sizeof(page_text), "%s%s%s",
+                      has_prev ? "←" : "", PASSPORT_TR("翻页", "翻頁"), has_next ? "→" : "");
+        lv_obj_t *page_label = make_label(s_screen, page_text, 12, 8, 216, UI_TEXT_DIM,
+                                          &buddy_font_16);
+        lv_obj_set_style_text_align(page_label, LV_TEXT_ALIGN_RIGHT, 0);
+    }
+
+    // 8 行,每行 22px 高、行距 23px:字体行高 20px,文字起点 y=0 垂直居中,
+    // 不再出现"字被下一行框压住一半"的问题。
+    const int first_y = 26;
+    const int row_height = 22;
+    const int row_gap = 23;
+    const std::size_t visible = (first >= count) ? 0 : std::min(kRegionVisibleRows, count - first);
+    for (std::size_t i = 0; i < visible; ++i) {
+        const std::size_t index = first + i;
+        const int y = first_y + static_cast<int>(i) * row_gap;
+        s_settings_rows[i] = make_box(s_screen, 24, y, 192, row_height, kPanel, 7);
+        s_settings_labels[i] = make_label(s_settings_rows[i], regions[index].label,
+                                          0, 0, 192, kText);
+        set_centered(s_settings_labels[i]);
+    }
+    s_settings_row_count = visible;
+    apply_settings_selection();
+    make_taskbar(s_screen);
+    lv_obj_t *hint = make_label(s_screen,
+                                PASSPORT_TR("上下选择  确定进入  长按返回", "上下選擇  確定進入  長按返回"),
+                                12, 216, 216, UI_TEXT);
     set_centered(hint);
 }
 
@@ -1420,6 +1467,14 @@ void radio_ui_show_settings(RadioSettingsPage page, std::size_t selected,
     } else {
         build_settings(page, selected, volume);
     }
+    bsp_lvgl_unlock();
+}
+
+void radio_ui_show_region(const char *title, const RadioRegion *regions,
+                          std::size_t count, std::size_t selected,
+                          std::size_t first, bool has_prev, bool has_next) {
+    if (!s_screen || !bsp_lvgl_lock(500)) return;
+    build_region(title, regions, count, selected, first, has_prev, has_next);
     bsp_lvgl_unlock();
 }
 

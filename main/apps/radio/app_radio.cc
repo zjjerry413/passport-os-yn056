@@ -47,29 +47,37 @@ std::atomic<voice_intent::Request *> s_voice{nullptr};
 TaskHandle_t s_stop_task = nullptr;
 std::atomic<bool> s_stop_running{false};
 
-// On-device region quick-pick menu (double-tap OK). Order must match kCityItems
-// in radio_ui.cc build_settings(). country_code "" = follow IP geolocation.
-struct RegionChoice {
-    const char *label;
-    const char *country_code;
-    const char *city;
-    const char *radio_city;
+// ---- On-device region browser -------------------------------------------
+// Long OK opens a paged, hierarchical menu: 自动定位 / 中国大陆(按省份→城市) /
+// 外国电台 / 电视伴音 / 自定义电台. City & country data come from the shared
+// catalog so the device matches the phone setup page.
+enum class RegionView : uint8_t { Root, Provinces, Cities, Foreign };
+enum class CatalogMode : uint8_t { Location, TvAudio, Custom };
+
+// Root menu is app-local (not a catalog RadioRegion); these are its row labels.
+enum RootRow : uint8_t {
+    kRootAuto = 0, kRootProvince, kRootForeign, kRootTvAudio, kRootCustom, kRootBack,
+    kRootCount,
 };
-static const RegionChoice kRegions[] = {
-    {PASSPORT_TR("自动定位", "自動定位"), "", "", ""},
-    {"北京", "CN", "北京", "北京"},
-    {"上海", "CN", "上海", "上海"},
-    {"广州", "CN", "广州", "广州"},
-    {"深圳", "CN", "深圳", "深圳"},
-    {"美国", "US", "美国", ""},
-    {"英国", "GB", "英国", ""},
-    {"日本", "JP", "日本", ""},
-    {"韩国", "KR", "韩国", ""},
+const char *const kRootLabels[kRootCount] = {
+    PASSPORT_TR("自动定位", "自動定位"),
+    PASSPORT_TR("中国大陆 · 按省份", "中國大陸 · 按省份"),
+    PASSPORT_TR("外国电台", "外國電台"),
+    PASSPORT_TR("电视伴音 (CCTV)", "電視伴音 (CCTV)"),
+    PASSPORT_TR("自定义电台", "自訂電台"),
+    PASSPORT_TR("返回", "返回"),
 };
-constexpr std::size_t kRegionCount = sizeof(kRegions) / sizeof(kRegions[0]);
+constexpr uint8_t kRegionActionBack = 100;  // synthetic "返回" row in paged lists
+
 // Menu state is only touched from the input task and the LVGL-safe show call.
 bool s_region_menu_open = false;
+RegionView s_region_view = RegionView::Root;
 std::size_t s_region_selected = 0;
+std::size_t s_region_first = 0;
+RadioRegion s_region_items[40];   // 34 provinces + 返回, or 21 cities + 全省 + 返回
+std::size_t s_region_count = 0;
+char s_region_province[48] = {};
+std::atomic<CatalogMode> s_catalog_mode{CatalogMode::Location};
 
 void stop_worker(void *arg) {
     const uint32_t minutes = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(arg));
@@ -132,9 +140,18 @@ void catalog_worker(void *arg) {
     const bool station_search = voice && voice->radio_station_only;
     RadioLocation preferred = {}, loc = {};
     std::size_t found = 0;
+    const CatalogMode mode = s_catalog_mode.load();
     if (station_search) {
         found = radio_catalog_search_station(voice->detail, stations, kDiscoveryCapacity,
                                              &loc, catalog_cancelled);
+    } else if (!voice && mode == CatalogMode::TvAudio) {
+        // Curated CCTV TV-audio presets: no network, instant catalog.
+        found = radio_catalog_tv_audio(stations, kDiscoveryCapacity);
+        std::snprintf(loc.city, sizeof(loc.city), "%s", PASSPORT_TR("电视伴音", "電視伴音"));
+    } else if (!voice && mode == CatalogMode::Custom) {
+        // User-defined stations from the phone setup page (NVS).
+        found = radio_catalog_custom(stations, kDiscoveryCapacity);
+        std::snprintf(loc.city, sizeof(loc.city), "%s", PASSPORT_TR("自定义电台", "自訂電台"));
     } else {
         if (voice) {
             // A spoken city replaces the profile city for this session only.
@@ -226,10 +243,31 @@ void on_wifi_event(WifiEvent event, const std::string &data) {
     }
 }
 
-// ----- On-device region menu -------------------------------------------------
+// ----- On-device region browser ----------------------------------------------
+constexpr std::size_t kRegionPageRows = 8;
+
+// Draw the current view. Root is rendered through a lightweight RadioRegion
+// view whose labels come from kRootLabels; paged views use s_region_items.
 void show_region_menu() {
     if (!bsp_lvgl_lock(500)) return;
-    radio_ui_show_settings(RadioSettingsPage::City, s_region_selected, radio_player_volume());
+    if (s_region_view == RegionView::Root) {
+        // Reuse the region list renderer with synthetic rows for the root menu.
+        RadioRegion rows[kRootCount] = {};
+        for (std::size_t i = 0; i < kRootCount; ++i) {
+            std::snprintf(rows[i].label, sizeof(rows[i].label), "%s", kRootLabels[i]);
+        }
+        radio_ui_show_region(PASSPORT_TR("选择地区", "選擇地區"), rows, kRootCount,
+                             s_region_selected, 0, false, false);
+    } else {
+        const char *title = PASSPORT_TR("选择地区", "選擇地區");
+        if (s_region_view == RegionView::Provinces) title = PASSPORT_TR("选择省份", "選擇省份");
+        else if (s_region_view == RegionView::Cities) title = s_region_province;
+        else if (s_region_view == RegionView::Foreign) title = PASSPORT_TR("外国电台", "外國電台");
+        radio_ui_show_region(title, s_region_items, s_region_count,
+                             s_region_selected, s_region_first,
+                             s_region_first > 0,
+                             s_region_first + kRegionPageRows < s_region_count);
+    }
     bsp_lvgl_unlock();
 }
 
@@ -240,41 +278,123 @@ void close_region_menu() {
     bsp_lvgl_unlock();
 }
 
-// Persist the chosen region into the profile (shared with weather/phone setup)
-// and force a fresh directory lookup so the new stations take effect at once.
-void apply_region(std::size_t index) {
-    if (index >= kRegionCount) return;
-    const RegionChoice &choice = kRegions[index];
+// Build the province / city / foreign list for a drilled-in view.
+void build_region_list(RegionView view) {
+    s_region_view = view;
+    s_region_selected = 0;
+    s_region_first = 0;
+    s_region_count = 0;
+    if (view == RegionView::Provinces) {
+        s_region_count = radio_catalog_provinces(s_region_items,
+                                                 sizeof(s_region_items) / sizeof(s_region_items[0]) - 1);
+    } else if (view == RegionView::Cities) {
+        s_region_count = radio_catalog_cities(s_region_province, s_region_items,
+                                              sizeof(s_region_items) / sizeof(s_region_items[0]) - 1);
+    } else if (view == RegionView::Foreign) {
+        s_region_count = kRadioForeignCountries;
+        for (std::size_t i = 0; i < kRadioForeignCountries; ++i) s_region_items[i] = kRadioForeignRegions[i];
+    }
+    // Append a synthetic "返回" row.
+    if (s_region_count < sizeof(s_region_items) / sizeof(s_region_items[0])) {
+        RadioRegion &back = s_region_items[s_region_count++];
+        back = {};
+        std::snprintf(back.label, sizeof(back.label), "%s", PASSPORT_TR("返回", "返回"));
+        back.action = kRegionActionBack;
+    }
+}
+
+// Persist a location into the profile and force a directory reload.
+void apply_location(const char *label, const char *city, const char *region,
+                    const char *country_code) {
     home_profile_t profile;
     home_profile_get(&profile);
-    std::snprintf(profile.country_code, sizeof(profile.country_code), "%s", choice.country_code);
-    std::snprintf(profile.city, sizeof(profile.city), "%s", choice.city);
-    std::snprintf(profile.radio_city, sizeof(profile.radio_city), "%s", choice.radio_city);
-    // An explicit region has no geolocation; clear coords so weather falls back
-    // to a placeholder rather than showing another city's forecast.
-    if (choice.country_code[0]) {
-        profile.lat[0] = '\0';
-        profile.lon[0] = '\0';
-        profile.region[0] = '\0';
-    }
+    std::snprintf(profile.country_code, sizeof(profile.country_code), "%s", country_code);
+    std::snprintf(profile.city, sizeof(profile.city), "%s", city);
+    std::snprintf(profile.region, sizeof(profile.region), "%s", region);
+    std::snprintf(profile.radio_city, sizeof(profile.radio_city), "%s", city);
+    profile.lat[0] = '\0';
+    profile.lon[0] = '\0';
     const esp_err_t err = home_profile_set_text(&profile);
     if (err != ESP_OK) ESP_LOGW(TAG, "Save region failed: %s", esp_err_to_name(err));
-    ESP_LOGI(TAG, "Region selected: %s (cc=%s city=%s)",
-             choice.label, choice.country_code, choice.city);
+    ESP_LOGI(TAG, "Region selected: %s (cc=%s city=%s region=%s)",
+             label, country_code, city, region);
+    s_catalog_mode.store(CatalogMode::Location);
 
     s_region_menu_open = false;
     if (!bsp_lvgl_lock(500)) return;
     radio_ui_show_main();
     bsp_lvgl_unlock();
-    radio_ui_set_location(choice.country_code[0] ? choice.label
-                                                 : PASSPORT_TR("自动定位", "自動定位"));
-    // Let any in-flight catalog finish before forcing a fresh lookup, otherwise
-    // the task-create guard rejects the reload and the old stations stay.
+    radio_ui_set_location(label);
+    // Let any in-flight catalog finish before forcing a fresh lookup.
     s_catalog_cancel.store(true);
     for (int waited = 0; s_catalog_running.load() && waited < 100; ++waited)
         vTaskDelay(pdMS_TO_TICKS(50));
-    s_catalog_force.store(true); // force: ignore the one-install-per-session guard
+    s_catalog_force.store(true);
     start_catalog();
+}
+
+// Select a curated catalog (TV audio / custom) without touching the profile.
+void apply_catalog_mode(CatalogMode mode, const char *label) {
+    s_region_menu_open = false;
+    s_catalog_mode.store(mode);
+    if (!bsp_lvgl_lock(500)) return;
+    radio_ui_show_main();
+    bsp_lvgl_unlock();
+    radio_ui_set_location(label);
+    s_catalog_cancel.store(true);
+    for (int waited = 0; s_catalog_running.load() && waited < 100; ++waited)
+        vTaskDelay(pdMS_TO_TICKS(50));
+    s_catalog_force.store(true);
+    start_catalog();
+}
+
+// Handle OK on the currently selected row of any view.
+void activate_region() {
+    if (s_region_view == RegionView::Root) {
+        switch (static_cast<RootRow>(s_region_selected)) {
+            case kRootAuto:
+                apply_location(PASSPORT_TR("自动定位", "自動定位"), "", "", "");
+                break;
+            case kRootProvince:
+                build_region_list(RegionView::Provinces);
+                show_region_menu();
+                break;
+            case kRootForeign:
+                build_region_list(RegionView::Foreign);
+                show_region_menu();
+                break;
+            case kRootTvAudio:
+                apply_catalog_mode(CatalogMode::TvAudio, PASSPORT_TR("电视伴音", "電視伴音"));
+                break;
+            case kRootCustom:
+                apply_catalog_mode(CatalogMode::Custom, PASSPORT_TR("自定义电台", "自訂電台"));
+                break;
+            case kRootBack:
+            default:
+                close_region_menu();
+                break;
+        }
+        return;
+    }
+
+    if (s_region_selected >= s_region_count) return;
+    const RadioRegion &row = s_region_items[s_region_selected];
+    if (row.action == kRegionActionBack) {
+        // Back returns one level up.
+        s_region_view = RegionView::Root;
+        s_region_selected = kRootBack;
+        show_region_menu();
+        return;
+    }
+    if (s_region_view == RegionView::Provinces) {
+        // Drill into that province's cities.
+        std::snprintf(s_region_province, sizeof(s_region_province), "%s", row.region);
+        build_region_list(RegionView::Cities);
+        show_region_menu();
+        return;
+    }
+    // Leaf: city / foreign country.
+    apply_location(row.label, row.city, row.region, row.country_code);
 }
 
 } // namespace
@@ -338,6 +458,7 @@ void radio_app_start(void) {
     }
     s_player_ready.store(true);
     s_catalog_installed.store(false); // stations were reset to presets above
+    s_catalog_mode.store(CatalogMode::Location); // each session starts from the profile
     s_radio_active.store(true);
     s_ui_alive.store(true);
     // Continuous radio playback is latency-sensitive. Keep the Wi-Fi modem
@@ -441,17 +562,28 @@ void radio_app_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
     // shortcut and never reaches here.
     if (s_region_menu_open) {
         if (event == BTN_EVT_CLICK) {
+            const std::size_t count = s_region_view == RegionView::Root
+                                          ? kRootCount : s_region_count;
             if (btn == BSP_BTN_UP) {
-                s_region_selected = (s_region_selected + kRegionCount - 1) % kRegionCount;
+                if (s_region_selected > 0) --s_region_selected;
+                else s_region_selected = count - 1;
+                // Keep the selection inside the visible page.
+                if (s_region_selected < s_region_first) s_region_first = s_region_selected;
+                else if (s_region_selected >= s_region_first + kRegionPageRows)
+                    s_region_first = s_region_selected - kRegionPageRows + 1;
                 show_region_menu();
             } else if (btn == BSP_BTN_DOWN) {
-                s_region_selected = (s_region_selected + 1) % kRegionCount;
+                if (s_region_selected + 1 < count) ++s_region_selected;
+                else s_region_selected = 0;
+                if (s_region_selected < s_region_first) s_region_first = s_region_selected;
+                else if (s_region_selected >= s_region_first + kRegionPageRows)
+                    s_region_first = s_region_selected - kRegionPageRows + 1;
                 show_region_menu();
             } else if (btn == BSP_BTN_OK) {
-                apply_region(s_region_selected);
+                activate_region();
             }
         }
-        // Long OK is consumed by on_back() -> close_region_menu().
+        // Long OK is consumed by on_back() -> one level up / close.
         return;
     }
 
@@ -489,15 +621,25 @@ void radio_app_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
     }
 }
 
-// Long OK: from the main screen it opens the region menu; from inside the menu
-// it closes the menu and lets the registry exit the app to the launcher.
+// Long OK: main screen opens the region menu; inside a submenu it goes up one
+// level; at the root it closes the menu and exits the app to the launcher.
 bool radio_app_on_back() {
     if (!s_region_menu_open) {
+        s_region_view = RegionView::Root;
         s_region_selected = 0;
+        s_region_first = 0;
         s_region_menu_open = true;
         radio_player_set_playing(false);
         show_region_menu();
         return true; // consumed: stay in the app, menu now shown
+    }
+    if (s_region_view != RegionView::Root) {
+        // One level up. Provinces/Cities/Foreign all return to the root.
+        s_region_view = RegionView::Root;
+        s_region_selected = kRootAuto;
+        s_region_first = 0;
+        show_region_menu();
+        return true; // consumed: still in the menu
     }
     close_region_menu();
     return false; // let the registry navigate back to the launcher
