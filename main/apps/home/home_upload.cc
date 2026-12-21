@@ -32,7 +32,7 @@
 static const char *TAG = "home_upload";
 
 static httpd_handle_t s_server;
-static char s_url[32];
+static char s_url[64];
 // 允许访问设置页的 Host。AP 模式固定 192.168.4.1；STA 模式是设备拿到的
 // 局域网 IP（例如 192.168.50.191）。在 start 时算好，供 handler_index 校验。
 static char s_host[40];
