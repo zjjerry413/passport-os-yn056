@@ -196,30 +196,18 @@ void ui_pixel_action_press(lv_obj_t *label)
 lv_obj_t *ui_pixel_footer(lv_obj_t *parent, const char *action, const char *navigation,
                           const lv_font_t *font)
 {
-    // [YN056] 原版按 240x320 硬编码(divider=272, primary=276, secondary=298),
-    // 在 240 高方屏上整块 footer 掉到屏幕外,表现为"最后一行显示不出来"。
-    // 改为按 BSP_LCD_H 贴底:保留原版各元素到屏幕底部的距离,
-    // 320 屏仍是 272/276/298,240 屏变成 192/196/218,两行都可见。
-    const int h = BSP_LCD_H;
-    const int line_h = 20;
-    const int divider_y = h - 48;   // 320→272, 240→192
-    const int primary_y = h - 44;   // 320→276, 240→196
-    const int nav_y     = h - 22;   // 320→298, 240→218
-    // Key hints recede behind content: dim action, navigation one step quieter
-    // (80% keeps >= 3.8:1 even on the light theme).
-    block(parent, 12, divider_y, 216, 1, UI_BORDER);
-    lv_obj_t *primary = ui_pixel_label(parent, action, font, UI_TEXT_DIM);
-    lv_obj_t *secondary = ui_pixel_label(parent, navigation, font, UI_TEXT_DIM);
-    lv_obj_set_style_text_opa(secondary, LV_OPA_80, 0);
-    lv_obj_t *lines[] = {primary, secondary};
-    lv_obj_set_pos(lines[0], 12, primary_y);
-    lv_obj_set_pos(lines[1], 12, nav_y);
-    for (int i = 0; i < 2; ++i) {
-        lv_obj_set_size(lines[i], 216, line_h);
-        lv_obj_set_style_text_align(lines[i], LV_TEXT_ALIGN_CENTER, 0);
-        lv_label_set_long_mode(lines[i], LV_LABEL_LONG_MODE_DOTS);
-    }
-    return primary;
+    // [YN056] 240x240 方屏:原版两行贴底(divider/primary/nav 共占约 46px)会压住
+    // 下级菜单内容。v6 改为**单行贴底**(仅占底部约 20px):优先显示 action,
+    // action 为空则显示 navigation,避免挡住内容。返回的主 label 与原来一致,
+    // 调用点 lv_label_set_text 动态更新仍有效。
+    const char *text = (action && action[0]) ? action : navigation;
+    lv_obj_t *line = ui_pixel_label(parent, text, font, UI_TEXT_DIM);
+    lv_obj_set_pos(line, 12, BSP_LCD_H - 20);
+    lv_obj_set_size(line, 216, 20);
+    lv_obj_set_style_text_align(line, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_opa(line, LV_OPA_80, 0);
+    lv_label_set_long_mode(line, LV_LABEL_LONG_MODE_DOTS);
+    return line;
 }
 
 // Preserve the clock-theme API without retaining pointers to deleted screens.

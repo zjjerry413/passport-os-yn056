@@ -536,11 +536,11 @@ void settings_on_key(uint8_t btn, app_btn_event_t event, uint16_t) {
     if (s_volume_editing && (btn == BSP_BTN_UP || btn == BSP_BTN_DOWN)) {
         if (s_selected == kPomodoroRow || s_selected == kReminderRow) {
             const bool reminder = s_selected == kReminderRow;
-            const int step = btn == BSP_BTN_UP ? kVolumeStep : -kVolumeStep;
+            const int step = btn == BSP_BTN_UP ? -kVolumeStep : kVolumeStep;  // v6:音量符号翻转,抵消GPIO交换
             const auto level = std::clamp(settings_get_alert_volume(reminder) + step, 0, 100);
             settings_save_alert_volume(reminder, static_cast<uint8_t>(level));
         } else {
-            const int step = btn == BSP_BTN_UP ? kVolumeStep : -kVolumeStep;
+            const int step = btn == BSP_BTN_UP ? -kVolumeStep : kVolumeStep;  // v6:音量符号翻转,抵消GPIO交换
             s_volume = std::clamp(s_volume + step, 0, 100);
             apply_settings(); // audible at once; saved when editing ends
         }

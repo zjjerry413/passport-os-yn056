@@ -345,9 +345,10 @@ void build_ui() {
 
     ensure_styles();
 
-    /* 逐档尝试:14(140x280,棋盘几乎铺满屏高)→ 13 → 12 → 10 → 8。
-       建不满就删掉重来换小一号,保证不会留下半截棋盘。 */
-    const int kCellChoices[] = {12, 10, 8};
+    /* [YN056 240x240] 棋盘从 y30 起,底部要给单行提示(y220)留空间,
+       可用高度约 190px → 20 行 cell=9(180px,y30..210)正好完整可见。
+       原 12/13 档会让最下面两排出屏。逐档降级保证不留半截棋盘。 */
+    const int kCellChoices[] = {9, 8, 7};
     bool ok = false;
     for (int c : kCellChoices) {
         s_cell = c;

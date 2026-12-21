@@ -1556,7 +1556,7 @@ void on_key(uint8_t button, app_btn_event_t event, uint16_t) {
             }
         } else if (button == BSP_BTN_UP || button == BSP_BTN_DOWN) {
             radio_player_set_volume(static_cast<uint8_t>(std::clamp(
-                int(radio_player_volume()) + (button == BSP_BTN_UP ? 5 : -5), 0, 100)));
+                int(radio_player_volume()) + (button == BSP_BTN_UP ? -5 : 5), 0, 100)));  // v6:音量符号翻转
             v.volume_notice = true;
             v.volume_until_ms = lv_tick_get() + 2000;
         }

@@ -831,16 +831,18 @@ void create_ui() {
     lv_obj_align(s_portrait_ph, LV_ALIGN_CENTER, 0, 0);
     lv_label_set_text(s_portrait_ph, PASSPORT_TR("头像未设置", "頭像未設定"));
 
+    // [YN056 240x240] 名牌卡整体上移,给底部轮换提示(footer)让出空间,
+    // 避免姓名/签名与 footer 及天气行互相重叠。
     s_lbl_name = make_label(s_screen, &buddy_font_16, kPhos, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_style_text_letter_space(s_lbl_name, UI_LS_BODY, 0);
     lv_obj_set_size(s_lbl_name, 90, 20);
     lv_label_set_long_mode(s_lbl_name, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_pos(s_lbl_name, 14, 182);
+    lv_obj_set_pos(s_lbl_name, 14, 176);
 
     s_lbl_sig = make_label(s_screen, &buddy_font_16, kPhosDim, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_size(s_lbl_sig, 90, 20);
     lv_label_set_long_mode(s_lbl_sig, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_pos(s_lbl_sig, 14, 204);
+    lv_obj_set_pos(s_lbl_sig, 14, 196);
 
     // Clock sits 14px below the status bar; date and city form a compact group.
     for (int i = 0; i < 5; ++i) {
@@ -863,36 +865,38 @@ void create_ui() {
     lv_obj_set_size(s_lbl_city, 93, 20);
     lv_label_set_long_mode(s_lbl_city, LV_LABEL_LONG_MODE_DOTS);
 
-    // ---- 右下环境气象区 (x114..234, y124..236: 经典三行大字版式) ----
+    // ---- 右下环境气象区 (x114..234: 经典三行大字版式) ----
+    // [YN056 240x240] 整体上移,给底部轮换提示让位。
     // 行 1: 天气图标 + 大温度 + 天气状态
-    s_wicon_zone = px_container(s_screen, 116, 135, 22, 22);
+    s_wicon_zone = px_container(s_screen, 116, 124, 22, 22);
     lv_obj_add_event_cb(s_wicon_zone, draw_weather_icon_event, LV_EVENT_DRAW_MAIN, nullptr);
     s_lbl_temp = make_label(s_screen, &lv_font_montserrat_20, kTemperature, LV_TEXT_ALIGN_LEFT);
-    lv_obj_set_pos(s_lbl_temp, 142, 134);
+    lv_obj_set_pos(s_lbl_temp, 142, 123);
     lv_obj_set_size(s_lbl_temp, 42, 24);
     lv_label_set_long_mode(s_lbl_temp, LV_LABEL_LONG_MODE_CLIP);
 
     s_lbl_wtext = make_label(s_screen, &buddy_font_16, kWeatherAccent, LV_TEXT_ALIGN_LEFT);
     // Three full-width Chinese glyphs need 48px even without tracking.
     // Bound the height as well: DOTS on a content-height label can still wrap.
-    lv_obj_set_pos(s_lbl_wtext, 186, 137);
+    lv_obj_set_pos(s_lbl_wtext, 186, 126);
     lv_obj_set_size(s_lbl_wtext, 48, 20);
     lv_obj_set_style_text_letter_space(s_lbl_wtext, 0, 0);
     lv_label_set_long_mode(s_lbl_wtext, LV_LABEL_LONG_MODE_DOTS);
 
-    // 三行垂直清晰气象指标 (y=170, 192, 214), 采用 16px buddy_font_16，舒适清晰
+    // [YN056 240x240] 三行气象指标上移紧凑排列(y=152/172/192),给底部
+    // 轮换提示(footer y214 起)让位,避免第三行与底部文字重叠。
     s_lbl_humidity = make_label(s_screen, &buddy_font_16, kPhosDim, LV_TEXT_ALIGN_LEFT);
-    lv_obj_set_pos(s_lbl_humidity, 118, 170);
+    lv_obj_set_pos(s_lbl_humidity, 118, 152);
     lv_obj_set_size(s_lbl_humidity, 112, 20);
     lv_label_set_long_mode(s_lbl_humidity, LV_LABEL_LONG_MODE_DOTS);
 
     s_lbl_wind = make_label(s_screen, &buddy_font_16, kPhosDim, LV_TEXT_ALIGN_LEFT);
-    lv_obj_set_pos(s_lbl_wind, 118, 192);
+    lv_obj_set_pos(s_lbl_wind, 118, 172);
     lv_obj_set_size(s_lbl_wind, 112, 20);
     lv_label_set_long_mode(s_lbl_wind, LV_LABEL_LONG_MODE_DOTS);
 
     s_lbl_stat = make_label(s_screen, &buddy_font_16, kPhosDim, LV_TEXT_ALIGN_LEFT);
-    lv_obj_set_pos(s_lbl_stat, 118, 214);
+    lv_obj_set_pos(s_lbl_stat, 118, 192);
     lv_obj_set_size(s_lbl_stat, 112, 20);
     lv_label_set_long_mode(s_lbl_stat, LV_LABEL_LONG_MODE_DOTS);
 

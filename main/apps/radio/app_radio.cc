@@ -369,14 +369,15 @@ void radio_app_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
             radio_player_toggle();
         }
     } else if (event == BTN_EVT_LONG) {
-        if (btn == BSP_BTN_UP) {
-            // "+" 长按: 音量增加
+        // v6:音量符号翻转,抵消GPIO交换(音量物理方向保持不变)
+        if (btn == BSP_BTN_DOWN) {
+            // 音量增加
             uint8_t cur = radio_player_volume();
             uint8_t next = cur >= 90 ? 100 : cur + 10;
             radio_player_set_volume(next);
             ESP_LOGI(TAG, "Radio volume up: %u -> %u", cur, next);
-        } else if (btn == BSP_BTN_DOWN) {
-            // "-" 长按: 音量减小
+        } else if (btn == BSP_BTN_UP) {
+            // 音量减小
             uint8_t cur = radio_player_volume();
             uint8_t next = cur <= 10 ? 0 : cur - 10;
             radio_player_set_volume(next);

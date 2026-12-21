@@ -1739,7 +1739,7 @@ void app_on_key(uint8_t btn, app_btn_event_t event, uint16_t) {
         case PlayerAction::Toggle: post(Cmd::Toggle, 0, m.session); break;
         case PlayerAction::VolumeUp:
         case PlayerAction::VolumeDown:
-            settings_set_volume(stepped_volume(bsp_audio_get_master_volume(), btn == BSP_BTN_UP ? 10 : -10));
+            settings_set_volume(stepped_volume(bsp_audio_get_master_volume(), btn == BSP_BTN_UP ? -10 : 10));  // v6:音量符号翻转
             m.volume_notice = true;
             m.volume_until_ms = static_cast<uint32_t>(esp_timer_get_time() / 1000) + 3000;
             break;
