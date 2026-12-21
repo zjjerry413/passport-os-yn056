@@ -514,8 +514,8 @@ const passport_app_t g_radio_app = {
     .start = radio_app_start,
     .stop = radio_app_stop,
     .on_key = radio_app_on_key,
-    .on_back = radio_app_on_back,
     .prepare_stop = radio_app_prepare_stop,
+    .on_back = radio_app_on_back,
     .key = "radio", .in_launcher = true, .openable = true, .toggleable = true,
     .streaming = true, .heap_largest_kb = 24, .heap_free_kb = 48,
 };
