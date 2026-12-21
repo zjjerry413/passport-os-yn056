@@ -77,10 +77,21 @@ constexpr char kTag[] = "app_home";
 #define kPhos (ui_theme_color_on_dark(UI_COLOR_TEXT))
 #define kPhosDim (ui_theme_color_on_dark(UI_COLOR_TEXT_DIM))
 #define kPhosBorder (ui_theme_color_on_dark(UI_COLOR_BORDER))
-#define kClock (ui_theme_get() == UI_THEME_NEON || ui_theme_is_studio() ? UI_ACCENT : ui_theme_get() == UI_THEME_PLAYFUL ? ui_theme_color_on_dark(UI_COLOR_SECONDARY) : kPhos)
+
+// [YN056 v18] 首页三块彩色纸卡(1944 原版浅色强调色系):浅彩底 + 深墨字。
+// 之前的黑白块对比虽高但过于素;换成三色卡片后仍保持深字浅底的可读性。
+#define kCardNameBg    0xE9C46BU   // 左下名牌:麦芽黄
+#define kCardClockBg   0xA9C9FFU   // 右上时钟:雾蓝
+#define kCardWeatherBg 0x9BE0D8U   // 右下天气:薄荷青
+#define kCardInk       0x16283AU   // 卡片主文字:深墨蓝
+#define kCardInkDim    0x3D5668U   // 卡片次文字:灰蓝
+#define kCardSun       0xB45F00U   // 晴/闪电:暖橙
+#define kCardWater     0x0B6E75U   // 雨/雪:深青
+
+#define kClock (kCardInk)
 #define kBand (ui_theme_get() == UI_THEME_NEON || ui_theme_is_studio() ? UI_SECONDARY : ui_theme_get() == UI_THEME_PLAYFUL ? ui_theme_color_on_dark(UI_COLOR_SUCCESS) : UI_AMBER)
-#define kTemperature (ui_theme_is_multicolor() ? ui_theme_color_on_dark(UI_COLOR_TERTIARY) : kPhos)
-#define kWeatherAccent (ui_theme_color_on_dark(ui_theme_get() == UI_THEME_NEON || ui_theme_is_studio() ? UI_COLOR_SUCCESS : UI_COLOR_ACCENT))
+#define kTemperature (kCardInk)
+#define kWeatherAccent (kCardSun)
 
 // 兼容既有更新函数的语义色:磷光风格里"强调/在线"都是亮绿,弱化都是暗绿。
 #define kText (kPhos)
@@ -357,7 +368,7 @@ lv_obj_t *px_block(lv_obj_t *parent, int x, int y, int w, int h, uint32_t color)
 
 // Stepped contours share a one-pixel edge and two-pixel accents at native size.
 void wicon_cloud(pixel_scene::Ink &ink, int x, int y) {
-    const uint32_t edge = kPhos;
+    const uint32_t edge = kCardInk;
     ink.box(x + 8, y, 5, 1, edge);
     ink.box(x + 6, y + 1, 2, 2, edge);
     ink.box(x + 13, y + 1, 2, 2, edge);
@@ -370,7 +381,7 @@ void wicon_cloud(pixel_scene::Ink &ink, int x, int y) {
     ink.box(x + 1, y + 9, 2, 1, edge);
     ink.box(x + 17, y + 9, 2, 1, edge);
     ink.box(x + 3, y + 10, 14, 1, edge);
-    ink.box(x + 4, y + 8, 12, 1, kPhosDim);
+    ink.box(x + 4, y + 8, 12, 1, kCardInkDim);
 }
 
 void draw_weather_icon_event(lv_event_t *event) {
@@ -379,13 +390,11 @@ void draw_weather_icon_event(lv_event_t *event) {
     if (s_wicon_spinning) {
         static constexpr int dots[4][2] = {{10, 3}, {16, 9}, {10, 15}, {4, 9}};
         for (int i = 0; i < 4; ++i)
-            ink.box(dots[i][0], dots[i][1], 3, 3, i == s_spin_phase ? kPhos : kPhosDim);
+            ink.box(dots[i][0], dots[i][1], 3, 3, i == s_spin_phase ? kCardInk : kCardInkDim);
         return;
     }
-    const uint32_t sun = ui_theme_is_multicolor()
-        ? ui_theme_color_on_dark(UI_COLOR_WARNING) : kPhos;
-    const uint32_t water = ui_theme_is_multicolor()
-        ? ui_theme_color_on_dark(UI_COLOR_SECONDARY) : kPhos;
+    const uint32_t sun = kCardSun;
+    const uint32_t water = kCardWater;
     const uint16_t code = s_wicon_code;
     if (code == 0) {
         // Open solar disc with eight short, balanced rays.
@@ -411,8 +420,8 @@ void draw_weather_icon_event(lv_event_t *event) {
     const bool thunder = code >= 95;
     wicon_cloud(ink, 1, fog || rain || snow || thunder ? 2 : 5);
     if (fog) {
-        ink.box(3, 16, 11, 1, kPhosDim); ink.box(16, 16, 3, 1, kPhosDim);
-        ink.box(5, 19, 13, 1, kPhosDim);
+        ink.box(3, 16, 11, 1, kCardInkDim); ink.box(16, 16, 3, 1, kCardInkDim);
+        ink.box(5, 19, 13, 1, kCardInkDim);
     } else if (rain) {
         for (int x : {5, 11, 17}) {
             ink.box(x, 16, 1, 2, water); ink.box(x - 1, 18, 1, 2, water);
@@ -765,42 +774,28 @@ lv_obj_t *make_label(lv_obj_t *parent, const lv_font_t *font, uint32_t color,
 // Passport paper details are drawn on demand without retained child objects.
 void draw_passport_details(lv_event_t *event) {
     pixel_scene::Ink ink(event);
-    // Open portrait and perforated seam replace retained decoration objects.
-    const uint32_t surface = ui_theme_color_on_dark(UI_COLOR_SURFACE);
-    const bool studio = ui_theme_is_studio();
-    if (studio) {
-        ink.rbox(116, 32, 118, 93, surface, 8, kPhosBorder, 1);
-        ink.rbox(116, 128, 118, 108, surface, 8, kPhosBorder, 1);
-    } else {
-        ink.box(116, 32, 118, 93, surface);
-        ink.box(116, 128, 118, 108, surface);
-    }
-    // 9x12 outlined map pin: stepped crown, open center and tapered tip.
-    // Center y=110.5 matches the visible city glyphs (y=104..117).
-    // Draw with the page, avoiding two retained decoration objects.
-    const uint32_t pin = studio ? UI_SECONDARY : kPhos;
+    // [YN056 v18] 三块彩色纸卡:左下名牌(麦芽黄) / 右上时钟(雾蓝) /
+    // 右下天气(薄荷青)。卡片画在 screen 的 DRAW_MAIN 阶段,文字子对象随后
+    // 绘制,天然叠在卡片之上。
+    constexpr int kCardRadius = 6;
+    ink.rbox(12, 165, 96, 43, kCardNameBg, kCardRadius, kCardInkDim, 1);
+    ink.rbox(116, 32, 118, 90, kCardClockBg, kCardRadius, kCardInkDim, 1);
+    ink.rbox(116, 123, 118, 91, kCardWeatherBg, kCardRadius, kCardInkDim, 1);
+
+    // 9x12 空心定位图钉,落在时钟卡内,深墨描边。
+    const uint32_t pin = kCardInk;
     ink.box(kInfoLeft + 2, 105, 5, 1, pin);
     ink.box(kInfoLeft + 1, 106, 1, 1, pin); ink.box(kInfoLeft + 7, 106, 1, 1, pin);
     ink.box(kInfoLeft + 0, 107, 1, 4, pin); ink.box(kInfoLeft + 8, 107, 1, 4, pin);
-    ink.box(kInfoLeft + 3, 108, 3, 2, kPhosDim);
+    ink.box(kInfoLeft + 3, 108, 3, 2, kCardInkDim);
     ink.box(kInfoLeft + 1, 111, 1, 1, pin); ink.box(kInfoLeft + 7, 111, 1, 1, pin);
     ink.box(kInfoLeft + 2, 112, 1, 1, pin); ink.box(kInfoLeft + 6, 112, 1, 1, pin);
     ink.box(kInfoLeft + 3, 113, 1, 1, pin); ink.box(kInfoLeft + 5, 113, 1, 1, pin);
     ink.box(kInfoLeft + 4, 114, 1, 3, pin);
-    for (int y = 34; y < 234; y += 8) ink.box(110, y, 1, 3, kPhosBorder);
-    ink.box(14, 32, 14, 2, kPhosBorder); ink.box(14, 32, 2, 12, kPhosBorder);
-    ink.box(88, 158, 14, 2, kPhosBorder); ink.box(100, 148, 2, 12, kPhosBorder);
-    if (studio) {
-        ink.rbox(14, 172, 22, 3, UI_ACCENT, 1);
-        ink.rbox(40, 172, 12, 3, UI_SECONDARY, 1);
-        ink.rbox(56, 172, 8, 3, UI_TERTIARY, 1);
-        ink.box(68, 173, 34, 1, kPhosBorder);
-    } else {
-        ink.box(14, 172, 24, 2, kPhos);
-        ink.box(42, 172, 60, 1, kPhosBorder);
-    }
-    for (int i = 0; i < 18; ++i) ink.box(14 + i * 5, 226, i % 3 ? 1 : 2, i % 4 ? 5 : 8, kPhosBorder);
-    ink.box(120, 162, 110, 1, kPhosBorder);
+
+    // 两列之间保留虚线装订线;名牌上方、湿度上方以及四角装饰横线在真机上
+    // 读起来像误画的分割线,已按用户要求移除。
+    for (int y = 34; y < 214; y += 8) ink.box(110, y, 1, 3, kCardInkDim);
 }
 
 void create_ui() {
@@ -844,13 +839,13 @@ void create_ui() {
 
     // [YN056 240x240] 名牌卡整体上移,给底部轮换提示(footer)让出空间,
     // 避免姓名/签名与 footer 及天气行互相重叠。
-    s_lbl_name = make_label(s_screen, &buddy_font_16, kPhos, LV_TEXT_ALIGN_LEFT);
+    s_lbl_name = make_label(s_screen, &buddy_font_16, kCardInk, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_style_text_letter_space(s_lbl_name, UI_LS_BODY, 0);
     lv_obj_set_size(s_lbl_name, 90, 20);
     lv_label_set_long_mode(s_lbl_name, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_pos(s_lbl_name, 14, 168);
 
-    s_lbl_sig = make_label(s_screen, &buddy_font_16, kPhosDim, LV_TEXT_ALIGN_LEFT);
+    s_lbl_sig = make_label(s_screen, &buddy_font_16, kCardInkDim, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_size(s_lbl_sig, 90, 20);
     lv_label_set_long_mode(s_lbl_sig, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_pos(s_lbl_sig, 14, 188);
@@ -866,12 +861,12 @@ void create_ui() {
     s_clk_colon[1] = px_block(s_clk_slots[2], 0, 21, 4, 4, kClock);
 
     // Keep 6px between the 35px clock and its date line.
-    s_lbl_date = make_label(s_screen, &buddy_font_16, kPhos, LV_TEXT_ALIGN_LEFT);
+    s_lbl_date = make_label(s_screen, &buddy_font_16, kCardInk, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_width(s_lbl_date, 114);
     lv_obj_set_pos(s_lbl_date, kInfoLeft, 81);
 
     // Four clear pixels separate the outlined pin from the city name.
-    s_lbl_city = make_label(s_screen, &buddy_font_16, kPhosDim, LV_TEXT_ALIGN_LEFT);
+    s_lbl_city = make_label(s_screen, &buddy_font_16, kCardInkDim, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_pos(s_lbl_city, 131, 102);
     lv_obj_set_size(s_lbl_city, 93, 20);
     lv_label_set_long_mode(s_lbl_city, LV_LABEL_LONG_MODE_DOTS);
@@ -896,17 +891,17 @@ void create_ui() {
 
     // [YN056 240x240] 三行气象指标上移紧凑排列(y=152/172/192),给底部
     // 轮换提示(footer y214 起)让位,避免第三行与底部文字重叠。
-    s_lbl_humidity = make_label(s_screen, &buddy_font_16, kPhosDim, LV_TEXT_ALIGN_LEFT);
+    s_lbl_humidity = make_label(s_screen, &buddy_font_16, kCardInkDim, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_pos(s_lbl_humidity, 118, 152);
     lv_obj_set_size(s_lbl_humidity, 112, 20);
     lv_label_set_long_mode(s_lbl_humidity, LV_LABEL_LONG_MODE_DOTS);
 
-    s_lbl_wind = make_label(s_screen, &buddy_font_16, kPhosDim, LV_TEXT_ALIGN_LEFT);
+    s_lbl_wind = make_label(s_screen, &buddy_font_16, kCardInkDim, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_pos(s_lbl_wind, 118, 172);
     lv_obj_set_size(s_lbl_wind, 112, 20);
     lv_label_set_long_mode(s_lbl_wind, LV_LABEL_LONG_MODE_DOTS);
 
-    s_lbl_stat = make_label(s_screen, &buddy_font_16, kPhosDim, LV_TEXT_ALIGN_LEFT);
+    s_lbl_stat = make_label(s_screen, &buddy_font_16, kCardInkDim, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_pos(s_lbl_stat, 118, 192);
     lv_obj_set_size(s_lbl_stat, 112, 20);
     lv_label_set_long_mode(s_lbl_stat, LV_LABEL_LONG_MODE_DOTS);
