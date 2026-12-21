@@ -71,14 +71,16 @@ struct Ink {
         lv_area_t a{origin.x1 + (x1 < x2 ? x1 : x2) - w, origin.y1 + (y1 < y2 ? y1 : y2) - w,
                     origin.x1 + (x1 > x2 ? x1 : x2) + w, origin.y1 + (y1 > y2 ? y1 : y2) + w};
         if (!visible(a)) return;
-        lv_point_t pts[2] = {{x1, y1}, {x2, y2}};
         lv_draw_line_dsc_t d;
         lv_draw_line_dsc_init(&d);
+        d.p1.x = origin.x1 + x1; d.p1.y = origin.y1 + y1;
+        d.p2.x = origin.x1 + x2; d.p2.y = origin.y1 + y2;
         d.color = lv_color_hex(color);
         d.width = w;
         d.opa = LV_OPA_COVER;
+        d.round_start = 1;
         d.round_end = 1;
-        lv_draw_line(layer, &d, pts, 2);
+        lv_draw_line(layer, &d);
     }
 };
 } // namespace pixel_scene
