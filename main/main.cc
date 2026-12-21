@@ -23,6 +23,7 @@
 #include "ui/ui_capture.h"
 #include "apps/pomodoro/app_pomodoro.h"
 #include "apps/reminders/reminder_service.h"
+#include "apps/xiaozhi/xiaozhi_ui.h"
 #include "device_control.h"
 #include "companion_api.h"
 #include "companion_bg_mic.h"
@@ -395,6 +396,14 @@ static void handle_serial_command(int c) {
         app_registry_switch_to(APP_ID_MUSE);
     } else if (c == 'M') {
         if (app_registry_get_active() == APP_ID_MUSE) passport_muse_diagnostic_ble_cycle();
+    } else if (c == 'z' || c == 'Z') {
+        // 诊断:在小智 app 注入两行对话(用户一句 + AI 一句),复现"动态机器人
+        // 界面两行对话被底部控件遮挡"场景,用于验证布局修复。仅调试串口可用。
+        if (app_registry_get_active() == APP_ID_XIAOZHI) {
+            xiaozhi::ui_set_state(xiaozhi::State::Speaking);
+            xiaozhi::ui_set_user_text("武汉今天天气怎么样");
+            xiaozhi::ui_set_ai_text("今天是晴天,气温 26 度,适合外出散步。");
+        }
     } else if (c == '?') {
         passport_muse_log_diagnostics();
     } else if (c >= '1' && c <= '9') {
