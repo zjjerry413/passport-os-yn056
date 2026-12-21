@@ -6,6 +6,7 @@
 #include "bsp_button.h"
 #include "bsp_pins.h"
 #include "iot_button.h"
+#include "button_gpio.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "driver/gpio.h"
@@ -46,15 +47,16 @@ esp_err_t bsp_button_init(bsp_btn_cb_t cb, void *user) {
 
     for (int i = 0; i < BSP_BTN_COUNT; i++) {
         button_config_t bc = {
-            .type = BUTTON_TYPE_GPIO,
-            .long_press_time = 500,
+            .long_press_time  = 500,
             .short_press_time = 0,
-            .gpio_button_config = {
-                .gpio_num     = BTN_GPIO[i],
-                .active_level = BSP_BTN_ACTIVE_LEVEL,
-            },
         };
-        esp_err_t e = iot_button_create(&bc, &s_btn[i]);
+        button_gpio_config_t gc = {
+            .gpio_num = BTN_GPIO[i],
+            .active_level = BSP_BTN_ACTIVE_LEVEL,
+            .enable_power_save = false,
+            .disable_pull = false,
+        };
+        esp_err_t e = iot_button_new_gpio_device(&bc, &gc, &s_btn[i]);
         if (e != ESP_OK || !s_btn[i]) {
             ESP_LOGE(TAG, "按键 %d (GPIO%d) 创建失败: %s",
                      i, BTN_GPIO[i], esp_err_to_name(e));
