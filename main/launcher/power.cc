@@ -26,7 +26,8 @@
 namespace {
 
 constexpr char kTag[] = "power";
-constexpr gpio_num_t kWakePin = GPIO_NUM_0;  // shared button ADC node
+// [YN056 port] 原版唤醒脚是 GPIO0(ADC 按键节点);YN056 上唤醒键是 BOOT=GPIO4。
+constexpr gpio_num_t kWakePin = (gpio_num_t)BSP_BTN_OK_GPIO;
 constexpr uint16_t kButtonRanges[BSP_BTN_COUNT][2] = BSP_BTN_MV_TABLE;
 bool s_hold_hint;
 
@@ -34,7 +35,7 @@ void wake_pin_input() {
     const gpio_config_t pin = {
         .pin_bit_mask = 1ULL << kWakePin,
         .mode = GPIO_MODE_INPUT,
-        .pull_up_en = GPIO_PULLUP_DISABLE,  // external 10k pull-up
+        .pull_up_en = GPIO_PULLUP_ENABLE,   // [YN056] internal pull-up (no external 10k)
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .intr_type = GPIO_INTR_DISABLE,
     };
@@ -74,7 +75,13 @@ void park_panel(bool hold) {
     park_panel(true);
     gpio_deep_sleep_hold_en();
     wake_pin_input();
+#if CONFIG_IDF_TARGET_ESP32C3
     esp_deep_sleep_enable_gpio_wakeup(1ULL << kWakePin, ESP_GPIO_WAKEUP_GPIO_LOW);
+#else
+    // [YN056 port] ESP32-S3 uses gpio_wakeup_enable + esp_sleep_enable_gpio_wakeup.
+    gpio_wakeup_enable(kWakePin, GPIO_INTR_LOW_LEVEL);
+    esp_sleep_enable_gpio_wakeup();
+#endif
     esp_deep_sleep_start();
 }
 
